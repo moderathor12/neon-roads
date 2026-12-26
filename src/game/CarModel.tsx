@@ -107,11 +107,26 @@ export const CarModel: React.FC<CarModelProps> = ({
     return tex;
   }, [dashCanvas]);
 
+  // Live car radio / media screen canvas texture
+  const radioCanvas = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 384;
+    canvas.height = 224;
+    return canvas;
+  }, []);
+
+  const radioTex = useMemo(() => {
+    const tex = new THREE.CanvasTexture(radioCanvas);
+    tex.needsUpdate = true;
+    return tex;
+  }, [radioCanvas]);
+
   React.useEffect(() => {
     return () => {
       dashTex.dispose();
+      radioTex.dispose();
     };
-  }, [dashTex]);
+  }, [dashTex, radioTex]);
 
   const dims = useMemo(() => {
     switch (model) {
@@ -358,6 +373,61 @@ export const CarModel: React.FC<CarModelProps> = ({
 
           dashTex.needsUpdate = true;
         }
+
+        // Redraw live car radio / media display
+        const rCtx = radioCanvas.getContext('2d');
+        if (rCtx) {
+          rCtx.fillStyle = '#070e1c';
+          rCtx.fillRect(0, 0, 384, 224);
+
+          // Top status bar (clock + temp)
+          rCtx.fillStyle = '#0e192e';
+          rCtx.fillRect(0, 0, 384, 34);
+          rCtx.fillStyle = '#e2e8f0';
+          rCtx.font = '600 16px "Space Grotesk", sans-serif';
+          rCtx.textAlign = 'left';
+          rCtx.textBaseline = 'middle';
+          const d = new Date();
+          const hh = String(d.getHours()).padStart(2, '0');
+          const mm = String(d.getMinutes()).padStart(2, '0');
+          rCtx.fillText(`${hh}:${mm}`, 14, 17);
+          rCtx.textAlign = 'right';
+          rCtx.fillStyle = accentColor;
+          rCtx.fillText('21°C  AUTO', 370, 17);
+
+          // Station header
+          rCtx.textAlign = 'left';
+          rCtx.fillStyle = accentColor;
+          rCtx.font = '700 14px "Space Grotesk", sans-serif';
+          rCtx.fillText('NOW PLAYING  •  FM', 16, 58);
+
+          rCtx.fillStyle = '#f8fafc';
+          rCtx.font = '700 28px "Space Grotesk", sans-serif';
+          rCtx.fillText('NEON FM 104.5', 16, 90);
+
+          rCtx.fillStyle = '#94a3b8';
+          rCtx.font = '500 17px "Space Grotesk", sans-serif';
+          rCtx.fillText('Midnight Highway Mix', 16, 118);
+
+          // Animated equalizer bars
+          const t = now * 0.008;
+          for (let b = 0; b < 18; b++) {
+            const amp = 0.25 + 0.75 * Math.abs(Math.sin(t + b * 0.65));
+            const bh = 8 + amp * 42;
+            rCtx.fillStyle = b % 3 === 0 ? accentColor : '#60a5fa';
+            rCtx.fillRect(16 + b * 19.5, 192 - bh, 12, bh);
+          }
+
+          // Bottom divider & control icons
+          rCtx.fillStyle = '#1e293b';
+          rCtx.fillRect(0, 198, 384, 2);
+          rCtx.fillStyle = '#cbd5e1';
+          rCtx.font = '600 14px sans-serif';
+          rCtx.textAlign = 'center';
+          rCtx.fillText('⏮     ⏸     ⏭     🔊', 192, 212);
+
+          radioTex.needsUpdate = true;
+        }
       }
     }
   });
@@ -416,87 +486,104 @@ export const CarModel: React.FC<CarModelProps> = ({
         </>
       )}
 
-      {/* Realistic multi-tier 3D cockpit interior */}
+      {/* Realistic ENCLOSED 3D cockpit interior */}
       {cockpitView && (
         <group position={[0, dims.bodyY + dims.bodyH * 0.5 + 0.14, -0.58]}>
+          {/* Enclosed roof headliner so the car never looks open-top */}
+          <mesh position={[0, 0.79, 0.36]}>
+            <boxGeometry args={[dims.cabinW * 1.12, 0.08, 1.48]} />
+            <meshStandardMaterial color="#0b101d" roughness={0.85} />
+          </mesh>
+          {/* Upper windshield header & sun visors */}
+          <mesh position={[0, 0.71, -0.18]} rotation={[0.25, 0, 0]}>
+            <boxGeometry args={[dims.cabinW * 1.08, 0.12, 0.24]} />
+            <meshStandardMaterial color="#0d1322" roughness={0.82} />
+          </mesh>
+          <mesh position={[-0.36, 0.67, -0.14]} rotation={[0.15, 0, 0]}>
+            <boxGeometry args={[0.38, 0.06, 0.12]} />
+            <meshStandardMaterial color="#171f33" roughness={0.78} />
+          </mesh>
+          <mesh position={[0.36, 0.67, -0.14]} rotation={[0.15, 0, 0]}>
+            <boxGeometry args={[0.38, 0.06, 0.12]} />
+            <meshStandardMaterial color="#171f33" roughness={0.78} />
+          </mesh>
+
+          {/* Left & Right upper side door trims */}
+          <mesh position={[-dims.cabinW * 0.56, -0.02, 0.18]}>
+            <boxGeometry args={[0.12, 0.34, 1.15]} />
+            <meshStandardMaterial color="#0f1526" roughness={0.76} />
+          </mesh>
+          <mesh position={[dims.cabinW * 0.56, -0.02, 0.18]}>
+            <boxGeometry args={[0.12, 0.34, 1.15]} />
+            <meshStandardMaterial color="#0f1526" roughness={0.76} />
+          </mesh>
+
           {/* Lower soft-touch dashboard shell */}
-          <mesh position={[0, -0.09, -0.22]}>
-            <boxGeometry args={[dims.cabinW * 1.06, 0.24, 0.54]} />
+          <mesh position={[0, -0.12, -0.22]}>
+            <boxGeometry args={[dims.cabinW * 1.1, 0.26, 0.56]} />
             <meshStandardMaterial color="#0b101d" roughness={0.82} metalness={0.12} />
           </mesh>
           {/* Upper contoured leather dash cowl */}
-          <mesh position={[0, 0.05, -0.28]} rotation={[0.08, 0, 0]}>
-            <boxGeometry args={[dims.cabinW * 1.04, 0.12, 0.44]} />
+          <mesh position={[0, 0.03, -0.28]} rotation={[0.08, 0, 0]}>
+            <boxGeometry args={[dims.cabinW * 1.06, 0.12, 0.44]} />
             <meshStandardMaterial color="#151c2e" roughness={0.68} metalness={0.18} />
           </mesh>
           {/* Ambient neon cabin LED strip across entire dashboard */}
-          <mesh position={[0, 0.008, -0.01]}>
-            <boxGeometry args={[dims.cabinW * 0.98, 0.014, 0.018]} />
+          <mesh position={[0, -0.01, -0.01]}>
+            <boxGeometry args={[dims.cabinW * 1.02, 0.014, 0.018]} />
             <meshBasicMaterial color={accentColor} toneMapped={false} />
           </mesh>
 
-          {/* Driver recessed instrument cluster bezel + LIVE digital screen */}
-          <mesh position={[0, 0.13, -0.26]} rotation={[-0.22, 0, 0]}>
+          {/* Driver recessed instrument cluster raised ABOVE wheel rim so speed is 100% readable */}
+          <mesh position={[0, 0.2, -0.28]} rotation={[-0.14, 0, 0]}>
             <boxGeometry args={[0.72, 0.24, 0.06]} />
             <meshStandardMaterial color="#050811" roughness={0.35} metalness={0.5} />
           </mesh>
-          <mesh position={[0, 0.132, -0.226]} rotation={[-0.22, 0, 0]}>
+          <mesh position={[0, 0.202, -0.246]} rotation={[-0.14, 0, 0]}>
             <planeGeometry args={[0.66, 0.21]} />
             <meshBasicMaterial map={dashTex} toneMapped={false} />
           </mesh>
 
-          {/* Angled center infotainment display */}
-          <group position={[0.48, 0.1, -0.18]} rotation={[-0.18, -0.28, 0]}>
+          {/* Live Car Radio & Media Display (angled cleanly toward driver) */}
+          <group position={[0.53, 0.14, -0.18]} rotation={[-0.14, -0.32, 0]}>
             <mesh>
-              <boxGeometry args={[0.38, 0.22, 0.03]} />
+              <boxGeometry args={[0.42, 0.25, 0.032]} />
               <meshStandardMaterial color="#050811" roughness={0.3} metalness={0.6} />
             </mesh>
-            <mesh position={[0, 0, 0.018]}>
-              <planeGeometry args={[0.34, 0.18]} />
-              <meshBasicMaterial color="#0f1b33" />
-            </mesh>
-            <mesh position={[0, 0.02, 0.02]}>
-              <planeGeometry args={[0.26, 0.014]} />
-              <meshBasicMaterial color={accentColor} toneMapped={false} />
-            </mesh>
-            <mesh position={[0, -0.03, 0.02]}>
-              <planeGeometry args={[0.18, 0.01]} />
-              <meshBasicMaterial color="#64748b" />
+            <mesh position={[0, 0, 0.019]}>
+              <planeGeometry args={[0.38, 0.22]} />
+              <meshBasicMaterial map={radioTex} toneMapped={false} />
             </mesh>
           </group>
 
           {/* Center console bridge & gear shifter */}
-          <mesh position={[0.38, -0.24, 0.18]}>
-            <boxGeometry args={[0.26, 0.24, 0.68]} />
+          <mesh position={[0.38, -0.26, 0.2]}>
+            <boxGeometry args={[0.28, 0.24, 0.72]} />
             <meshStandardMaterial color="#101726" roughness={0.75} metalness={0.15} />
           </mesh>
-          <mesh position={[0.38, -0.05, 0.06]} rotation={[0.18, 0, 0]}>
-            <cylinderGeometry args={[0.018, 0.022, 0.18, 8]} />
+          <mesh position={[0.38, -0.07, 0.08]} rotation={[0.18, 0, 0]}>
+            <cylinderGeometry args={[0.018, 0.022, 0.18, 10]} />
             <meshStandardMaterial color="#94a3b8" metalness={0.75} roughness={0.25} />
           </mesh>
-          <mesh position={[0.38, 0.05, 0.075]}>
+          <mesh position={[0.38, 0.03, 0.095]}>
             <boxGeometry args={[0.048, 0.04, 0.075]} />
             <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.4} />
           </mesh>
 
-          {/* Windshield A-pillars & upper sun-visor header */}
-          <mesh position={[-dims.cabinW * 0.49, 0.44, -0.08]} rotation={[-0.44, 0, -0.1]}>
-            <boxGeometry args={[0.055, 0.88, 0.065]} />
-            <meshStandardMaterial color="#0d1320" roughness={0.62} />
+          {/* Wider Windshield A-pillars */}
+          <mesh position={[-dims.cabinW * 0.51, 0.38, -0.08]} rotation={[-0.36, 0, -0.12]}>
+            <boxGeometry args={[0.085, 0.88, 0.09]} />
+            <meshStandardMaterial color="#0d1320" roughness={0.66} />
           </mesh>
-          <mesh position={[dims.cabinW * 0.49, 0.44, -0.08]} rotation={[-0.44, 0, 0.1]}>
-            <boxGeometry args={[0.055, 0.88, 0.065]} />
-            <meshStandardMaterial color="#0d1320" roughness={0.62} />
-          </mesh>
-          <mesh position={[0, 0.78, 0.08]}>
-            <boxGeometry args={[dims.cabinW * 1.02, 0.06, 0.18]} />
-            <meshStandardMaterial color="#0b101d" roughness={0.7} />
+          <mesh position={[dims.cabinW * 0.51, 0.38, -0.08]} rotation={[-0.36, 0, 0.12]}>
+            <boxGeometry args={[0.085, 0.88, 0.09]} />
+            <meshStandardMaterial color="#0d1320" roughness={0.66} />
           </mesh>
 
           {/* Rearview mirror */}
-          <group position={[0, 0.64, -0.02]}>
-            <mesh position={[0, 0.08, 0]}>
-              <cylinderGeometry args={[0.01, 0.01, 0.14, 6]} />
+          <group position={[0, 0.59, -0.02]}>
+            <mesh position={[0, 0.09, 0]}>
+              <cylinderGeometry args={[0.01, 0.01, 0.15, 8]} />
               <meshStandardMaterial color="#0f172a" roughness={0.5} />
             </mesh>
             <mesh>
@@ -510,52 +597,47 @@ export const CarModel: React.FC<CarModelProps> = ({
           </group>
 
           {/* Left & Right Side Wing Mirrors */}
-          <mesh position={[-dims.cabinW * 0.59, 0.16, -0.14]}>
+          <mesh position={[-dims.cabinW * 0.62, 0.16, -0.14]}>
             <boxGeometry args={[0.19, 0.11, 0.08]} />
             <meshStandardMaterial color={color} metalness={0.5} roughness={0.28} />
           </mesh>
-          <mesh position={[dims.cabinW * 0.59, 0.16, -0.14]}>
+          <mesh position={[dims.cabinW * 0.62, 0.16, -0.14]}>
             <boxGeometry args={[0.19, 0.11, 0.08]} />
             <meshStandardMaterial color={color} metalness={0.5} roughness={0.28} />
           </mesh>
 
-          {/* Flat-bottom sports steering wheel + paddle shifters */}
-          <group ref={steeringWheelRef} position={[0, 0.02, 0.13]} rotation={[-0.36, 0, 0]}>
-            {/* Outer rim */}
+          {/* Lowered sports steering wheel so instrument cluster above is 100% unobstructed */}
+          <group ref={steeringWheelRef} position={[0, -0.085, 0.14]} rotation={[-0.36, 0, 0]}>
             <mesh>
-              <torusGeometry args={[0.195, 0.025, 10, 28]} />
+              <torusGeometry args={[0.18, 0.023, 12, 32]} />
               <meshStandardMaterial color="#182032" roughness={0.58} metalness={0.22} />
             </mesh>
-            {/* 12-o'clock centering stripe */}
-            <mesh position={[0, 0.195, 0.008]}>
-              <boxGeometry args={[0.028, 0.036, 0.028]} />
+            <mesh position={[0, 0.18, 0.008]}>
+              <boxGeometry args={[0.026, 0.032, 0.026]} />
               <meshBasicMaterial color={accentColor} toneMapped={false} />
             </mesh>
-            {/* Brushed metal spokes */}
             <mesh position={[0, 0, 0]}>
-              <boxGeometry args={[0.36, 0.034, 0.022]} />
+              <boxGeometry args={[0.33, 0.032, 0.022]} />
               <meshStandardMaterial color="#64748b" metalness={0.78} roughness={0.28} />
             </mesh>
-            <mesh position={[0, -0.095, 0]}>
-              <boxGeometry args={[0.042, 0.17, 0.022]} />
+            <mesh position={[0, -0.088, 0]}>
+              <boxGeometry args={[0.04, 0.16, 0.022]} />
               <meshStandardMaterial color="#64748b" metalness={0.78} roughness={0.28} />
             </mesh>
-            {/* Center airbag boss + emblem */}
             <mesh position={[0, 0, 0.015]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.072, 0.078, 0.034, 16]} />
+              <cylinderGeometry args={[0.068, 0.072, 0.032, 20]} />
               <meshStandardMaterial color="#111827" roughness={0.62} metalness={0.2} />
             </mesh>
-            <mesh position={[0, 0, 0.034]}>
-              <planeGeometry args={[0.048, 0.018]} />
+            <mesh position={[0, 0, 0.033]}>
+              <planeGeometry args={[0.044, 0.016]} />
               <meshBasicMaterial color={accentColor} toneMapped={false} />
             </mesh>
-            {/* Paddle shifters behind wheel */}
-            <mesh position={[-0.12, 0.05, -0.032]}>
-              <boxGeometry args={[0.032, 0.11, 0.01]} />
+            <mesh position={[-0.11, 0.045, -0.03]}>
+              <boxGeometry args={[0.03, 0.1, 0.01]} />
               <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.22} />
             </mesh>
-            <mesh position={[0.12, 0.05, -0.032]}>
-              <boxGeometry args={[0.032, 0.11, 0.01]} />
+            <mesh position={[0.11, 0.045, -0.03]}>
+              <boxGeometry args={[0.03, 0.1, 0.01]} />
               <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.22} />
             </mesh>
           </group>

@@ -118,7 +118,7 @@ export const EndlessTerrain: React.FC<EndlessTerrainProps> = ({ seed, biome, qua
 
   return (
     <mesh ref={meshRef} geometry={geometry} receiveShadow frustumCulled={false}>
-      <meshStandardMaterial vertexColors roughness={0.92} metalness={0.03} flatShading />
+      <meshStandardMaterial vertexColors roughness={0.95} metalness={0.01} />
     </mesh>
   );
 };

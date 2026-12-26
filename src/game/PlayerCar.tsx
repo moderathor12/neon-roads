@@ -261,11 +261,11 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
       lookHeight = 0.95;
       baseFov = isPortrait ? 70 : 66;
     } else if (cameraMode === 'cockpit') {
-      targetDist = 0.05;
-      targetHeight = 1.32;
-      lookAheadDist = 34;
-      lookHeight = 1.02;
-      baseFov = isPortrait ? 72 : 66;
+      targetDist = 0.24;
+      targetHeight = 1.44;
+      lookAheadDist = 36;
+      lookHeight = 1.12;
+      baseFov = isPortrait ? 74 : 68;
     }
 
     const menuOrbit = isMenu ? Math.sin(performance.now() * 0.00025) * 2.2 : 0;

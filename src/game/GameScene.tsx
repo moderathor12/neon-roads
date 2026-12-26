@@ -6,6 +6,7 @@ import { SkyAndClouds } from './SkyAndClouds';
 import { EndlessTerrain } from './EndlessTerrain';
 import { EndlessRoad } from './EndlessRoad';
 import { EnvironmentProps } from './EnvironmentProps';
+import { CityHighway } from './CityHighway';
 import { PlayerCar } from './PlayerCar';
 import { RemotePlayers } from './RemotePlayers';
 
@@ -64,6 +65,7 @@ export const GameScene: React.FC = () => {
         <EndlessTerrain seed={worldSeed} biome={biome} quality={quality} />
         <EndlessRoad seed={worldSeed} biome={biome} quality={quality} />
         <EnvironmentProps seed={worldSeed} biome={biome} quality={quality} />
+        <CityHighway seed={worldSeed} biome={biome} nightMode={nightMode} quality={quality} />
         <PlayerCar seed={worldSeed} biome={biome} color={carColor} model={carModel} />
         <RemotePlayers />
       </Canvas>

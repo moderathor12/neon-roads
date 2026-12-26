@@ -52,13 +52,13 @@ export const EnvironmentProps: React.FC<EnvironmentPropsProps> = ({ seed, biome,
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
-  // Reusable lightweight geometries
-  const trunkGeo = useMemo(() => new THREE.CylinderGeometry(0.18, 0.28, 2.2, 6), []);
-  const coneGeo = useMemo(() => new THREE.ConeGeometry(1.55, 3.8, 7), []);
-  const cactusArmGeo = useMemo(() => new THREE.CylinderGeometry(0.16, 0.2, 1.5, 6), []);
-  const crownGeo = useMemo(() => new THREE.DodecahedronGeometry(1.35, 0), []);
-  const rockGeo = useMemo(() => new THREE.DodecahedronGeometry(1.0, 0), []);
-  const grassGeo = useMemo(() => new THREE.ConeGeometry(0.45, 0.95, 4), []);
+  // Reusable smooth, soft geometries (no blocky/Minecraft facets)
+  const trunkGeo = useMemo(() => new THREE.CylinderGeometry(0.16, 0.28, 2.2, 10), []);
+  const coneGeo = useMemo(() => new THREE.ConeGeometry(1.55, 3.8, 14), []);
+  const cactusArmGeo = useMemo(() => new THREE.CylinderGeometry(0.16, 0.2, 1.5, 10), []);
+  const crownGeo = useMemo(() => new THREE.SphereGeometry(1.38, 14, 12), []);
+  const rockGeo = useMemo(() => new THREE.IcosahedronGeometry(1.0, 2), []);
+  const grassGeo = useMemo(() => new THREE.ConeGeometry(0.45, 0.95, 8), []);
   const buildingGeo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
   const glowStripGeo = useMemo(() => new THREE.BoxGeometry(1.03, 0.08, 1.03), []);
 
@@ -251,17 +251,17 @@ export const EnvironmentProps: React.FC<EnvironmentPropsProps> = ({ seed, biome,
         args={[isDesert ? cactusArmGeo : biome === 'countryside' ? crownGeo : coneGeo, undefined, counts.trees]}
         frustumCulled={false}
       >
-        <meshStandardMaterial color={cfg.treePrimary} roughness={0.88} flatShading />
+        <meshStandardMaterial color={cfg.treePrimary} roughness={0.92} />
       </instancedMesh>
       <instancedMesh
         ref={foliage2Ref}
         args={[isDesert ? cactusArmGeo : biome === 'countryside' ? crownGeo : coneGeo, undefined, counts.trees]}
         frustumCulled={false}
       >
-        <meshStandardMaterial color={cfg.treeSecondary} roughness={0.85} flatShading />
+        <meshStandardMaterial color={cfg.treeSecondary} roughness={0.9} />
       </instancedMesh>
       <instancedMesh ref={rockRef} args={[rockGeo, undefined, counts.rocks]} frustumCulled={false}>
-        <meshStandardMaterial color={cfg.rockColor} roughness={0.95} flatShading />
+        <meshStandardMaterial color={cfg.rockColor} roughness={0.95} />
       </instancedMesh>
       <instancedMesh ref={grassRef} args={[grassGeo, undefined, counts.grass]} frustumCulled={false}>
         <meshStandardMaterial color={cfg.grassColor} roughness={0.9} />

@@ -122,21 +122,21 @@ export const SkyAndClouds: React.FC<SkyAndCloudsProps> = ({ biome, quality, nigh
         </points>
       )}
 
-      {/* Stylized floating clouds */}
+      {/* Stylized soft floating clouds */}
       <group ref={cloudGroupRef}>
         {clouds.map((c, idx) => (
           <group key={idx} position={[c.x, c.y, c.z]} scale={c.scale}>
             <mesh>
-              <dodecahedronGeometry args={[10, 0]} />
-              <meshBasicMaterial color={nightMode ? '#1e2948' : cfg.cloudColor} transparent opacity={nightMode ? 0.55 : 0.78} fog={false} />
+              <sphereGeometry args={[10, 14, 10]} />
+              <meshBasicMaterial color={nightMode ? '#1e2948' : cfg.cloudColor} transparent opacity={nightMode ? 0.34 : 0.62} fog={false} />
             </mesh>
-            <mesh position={[9, -2, 2]} scale={[0.8, 0.65, 0.75]}>
-              <dodecahedronGeometry args={[8.5, 0]} />
-              <meshBasicMaterial color={nightMode ? '#1e2948' : cfg.cloudColor} transparent opacity={nightMode ? 0.5 : 0.72} fog={false} />
+            <mesh position={[9, -2, 2]} scale={[0.82, 0.62, 0.78]}>
+              <sphereGeometry args={[8.5, 12, 10]} />
+              <meshBasicMaterial color={nightMode ? '#1e2948' : cfg.cloudColor} transparent opacity={nightMode ? 0.3 : 0.56} fog={false} />
             </mesh>
-            <mesh position={[-8, -2.5, -1]} scale={[0.75, 0.6, 0.7]}>
-              <dodecahedronGeometry args={[8, 0]} />
-              <meshBasicMaterial color={nightMode ? '#1e2948' : cfg.cloudColor} transparent opacity={nightMode ? 0.45 : 0.7} fog={false} />
+            <mesh position={[-8, -2.5, -1]} scale={[0.78, 0.58, 0.72]}>
+              <sphereGeometry args={[8, 12, 10]} />
+              <meshBasicMaterial color={nightMode ? '#1e2948' : cfg.cloudColor} transparent opacity={nightMode ? 0.28 : 0.52} fog={false} />
             </mesh>
           </group>
         ))}
