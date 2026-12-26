@@ -518,34 +518,34 @@ export const CarModel: React.FC<CarModelProps> = ({
             <meshStandardMaterial color="#0f1526" roughness={0.76} />
           </mesh>
 
-          {/* Lower soft-touch dashboard shell */}
-          <mesh position={[0, -0.12, -0.22]}>
-            <boxGeometry args={[dims.cabinW * 1.1, 0.26, 0.56]} />
+          {/* Lower soft-touch dashboard shell (lowered so screens never clip inside!) */}
+          <mesh position={[0, -0.18, -0.22]}>
+            <boxGeometry args={[dims.cabinW * 1.1, 0.24, 0.56]} />
             <meshStandardMaterial color="#0b101d" roughness={0.82} metalness={0.12} />
           </mesh>
-          {/* Upper contoured leather dash cowl */}
-          <mesh position={[0, 0.03, -0.28]} rotation={[0.08, 0, 0]}>
-            <boxGeometry args={[dims.cabinW * 1.06, 0.12, 0.44]} />
+          {/* Upper contoured leather dash cowl (top edge stays well below screens) */}
+          <mesh position={[0, -0.05, -0.26]} rotation={[0.06, 0, 0]}>
+            <boxGeometry args={[dims.cabinW * 1.06, 0.09, 0.46]} />
             <meshStandardMaterial color="#151c2e" roughness={0.68} metalness={0.18} />
           </mesh>
           {/* Ambient neon cabin LED strip across entire dashboard */}
-          <mesh position={[0, -0.01, -0.01]}>
+          <mesh position={[0, -0.06, -0.02]}>
             <boxGeometry args={[dims.cabinW * 1.02, 0.014, 0.018]} />
             <meshBasicMaterial color={accentColor} toneMapped={false} />
           </mesh>
 
-          {/* Sleek low-profile instrument cluster tucked flush so the entire road ahead is wide open */}
-          <mesh position={[0, 0.085, -0.26]} rotation={[-0.14, 0, 0]}>
-            <boxGeometry args={[0.64, 0.175, 0.05]} />
+          {/* Sleek low-profile instrument cluster sitting cleanly ABOVE the dash cowl */}
+          <mesh position={[0, 0.088, -0.23]} rotation={[-0.14, 0, 0]}>
+            <boxGeometry args={[0.64, 0.175, 0.045]} />
             <meshStandardMaterial color="#050811" roughness={0.35} metalness={0.5} />
           </mesh>
-          <mesh position={[0, 0.087, -0.232]} rotation={[-0.14, 0, 0]}>
+          <mesh position={[0, 0.09, -0.205]} rotation={[-0.14, 0, 0]}>
             <planeGeometry args={[0.58, 0.15]} />
             <meshBasicMaterial map={dashTex} toneMapped={false} />
           </mesh>
 
-          {/* Live Car Radio & Media Display (tucked low next to cluster) */}
-          <group position={[0.5, 0.068, -0.19]} rotation={[-0.14, -0.32, 0]}>
+          {/* Live Car Radio & Media Display sitting cleanly ABOVE the dash cowl */}
+          <group position={[0.5, 0.088, -0.17]} rotation={[-0.14, -0.32, 0]}>
             <mesh>
               <boxGeometry args={[0.36, 0.19, 0.03]} />
               <meshStandardMaterial color="#050811" roughness={0.3} metalness={0.6} />
