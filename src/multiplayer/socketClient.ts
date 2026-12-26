@@ -45,7 +45,8 @@ class MultiplayerClient {
     const store = useGameStore.getState();
     store.setMpState({ mpConnecting: true, mpError: null });
 
-    const socket = io({
+    const socketUrl = import.meta.env.VITE_SOCKET_URL || undefined;
+    const socket = io(socketUrl, {
       transports: ['websocket', 'polling'],
       autoConnect: true,
       reconnection: true,
