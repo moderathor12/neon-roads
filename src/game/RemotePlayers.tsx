@@ -55,6 +55,7 @@ const RemoteCar: React.FC<{ player: PlayerInfo }> = ({ player }) => {
   const steerRef = useRef(0);
   const speedRef = useRef(player.speed || 0);
   const brakingRef = useRef(false);
+  const nightMode = useGameStore((s) => s.nightMode);
 
   const labelTex = useMemo(
     () => createLabelTexture(player.username, player.carColor),
@@ -72,10 +73,16 @@ const RemoteCar: React.FC<{ player: PlayerInfo }> = ({ player }) => {
     const target = remotePlayerTargets.get(player.id);
     if (!target || !groupRef.current) return;
 
-    const alpha = Math.min(1, dt * 10);
-    groupRef.current.position.x += (target.x - groupRef.current.position.x) * alpha;
-    groupRef.current.position.y += (target.y + 0.04 - groupRef.current.position.y) * alpha;
-    groupRef.current.position.z += (target.z - groupRef.current.position.z) * alpha;
+    const dx = target.x - groupRef.current.position.x;
+    const dy = target.y + 0.04 - groupRef.current.position.y;
+    const dz = target.z - groupRef.current.position.z;
+    const distSq = dx * dx + dy * dy + dz * dz;
+
+    // Snap immediately on large jumps (spawn / sync to host)
+    const alpha = distSq > 1600 ? 1 : Math.min(1, dt * 12);
+    groupRef.current.position.x += dx * alpha;
+    groupRef.current.position.y += dy * alpha;
+    groupRef.current.position.z += dz * alpha;
 
     groupRef.current.rotation.order = 'YXZ';
     groupRef.current.rotation.y += (target.yaw - groupRef.current.rotation.y) * alpha;
@@ -95,6 +102,8 @@ const RemoteCar: React.FC<{ player: PlayerInfo }> = ({ player }) => {
         steerRef={steerRef}
         speedRef={speedRef}
         brakingRef={brakingRef}
+        headlightsOn
+        nightMode={nightMode}
         isRemote
       />
       <sprite position={[0, 2.55, 0]} scale={[3.4, 0.85, 1]}>

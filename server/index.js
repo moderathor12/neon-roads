@@ -12,7 +12,7 @@ const MAX_PLAYERS_PER_ROOM = 8;
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const VALID_BIOMES = new Set(['countryside', 'mountains', 'forest', 'desert']);
-const VALID_MODELS = new Set(['coupe', 'suv', 'sport']);
+const VALID_MODELS = new Set(['coupe', 'suv', 'sport', 'hyper', 'gt', 'truck']);
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -202,24 +202,30 @@ io.on('connection', (socket) => {
 
     removePlayerFromRoom(socket, io);
 
-    // Slight lane offset so joining cars don't spawn directly inside each other
-    const slotIndex = room.players.size % 4;
-    const lateral = (slotIndex - 1.5) * 1.4;
+    // Spawn near the host's current road position in a neighboring lane
+    // so both players immediately see each other on the road!
+    const hostPlayer = room.players.get(room.hostId) || room.players.values().next().value;
+    const baseS = hostPlayer && Number.isFinite(hostPlayer.s) ? hostPlayer.s : 0;
+    const slotIndex = room.players.size;
+    const laneOffsets = [-3.2, 3.2, -1.6, 1.6, -4.0, 4.0, 0, 2.4];
+    const lateral = laneOffsets[slotIndex % laneOffsets.length];
+    // Stagger slightly forward/back so every car is clearly visible in camera view
+    const staggerS = baseS + (slotIndex % 2 === 0 ? 6 : -4) * Math.ceil(slotIndex / 2);
 
     const player = {
       id: socket.id,
       username: sanitizeUsername(payload.username),
       carColor: sanitizeColor(payload.carColor),
       carModel: sanitizeModel(payload.carModel),
-      s: 0,
+      s: Math.max(0, staggerS),
       lateral,
       x: lateral,
-      y: 0,
-      z: 0,
-      yaw: 0,
-      pitch: 0,
+      y: hostPlayer ? hostPlayer.y : 0,
+      z: -Math.max(0, staggerS),
+      yaw: hostPlayer ? hostPlayer.yaw : 0,
+      pitch: hostPlayer ? hostPlayer.pitch : 0,
       roll: 0,
-      speed: 0,
+      speed: hostPlayer ? hostPlayer.speed : 24,
       steer: 0,
     };
 

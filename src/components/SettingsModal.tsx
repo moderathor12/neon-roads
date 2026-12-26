@@ -12,6 +12,9 @@ const CAR_MODELS: Array<{ id: CarModelType; label: string }> = [
   { id: 'coupe', label: 'Coupe' },
   { id: 'sport', label: 'Sport' },
   { id: 'suv', label: 'SUV' },
+  { id: 'hyper', label: 'Hyper' },
+  { id: 'gt', label: 'GT' },
+  { id: 'truck', label: 'Truck' },
 ];
 
 const QUALITY_LEVELS: Array<{ id: GraphicsQuality; label: string }> = [
@@ -34,6 +37,12 @@ export const SettingsModal: React.FC = () => {
   const setBiome = useGameStore((s) => s.setBiome);
   const quality = useGameStore((s) => s.quality);
   const setQuality = useGameStore((s) => s.setQuality);
+
+  const nightMode = useGameStore((s) => s.nightMode);
+  const setNightMode = useGameStore((s) => s.setNightMode);
+  const headlightsOn = useGameStore((s) => s.headlightsOn);
+  const setHeadlightsOn = useGameStore((s) => s.setHeadlightsOn);
+  const setHudStatPos = useGameStore((s) => s.setHudStatPos);
 
   const muted = useGameStore((s) => s.muted);
   const setMuted = useGameStore((s) => s.setMuted);
@@ -141,7 +150,33 @@ export const SettingsModal: React.FC = () => {
         </div>
 
         <div className="field-group">
-          <span className="field-label">Graphics Quality</span>
+          <span className="field-label">Lighting</span>
+          <div className="biome-grid">
+            <button
+              className={`seg-btn ${nightMode ? 'active' : ''}`}
+              onClick={() => setNightMode(!nightMode)}
+            >
+              {nightMode ? 'Night Mode: ON' : 'Day Mode'}
+            </button>
+            <button
+              className={`seg-btn ${headlightsOn ? 'active' : ''}`}
+              onClick={() => setHeadlightsOn(!headlightsOn)}
+            >
+              Headlights: {headlightsOn ? 'ON' : 'OFF'}
+            </button>
+          </div>
+        </div>
+
+        <div className="field-group">
+          <div className="field-label-row">
+            <span className="field-label">Graphics Quality</span>
+            <button
+              className="seg-btn compact"
+              onClick={() => setHudStatPos(null)}
+            >
+              Reset HUD Pos
+            </button>
+          </div>
           <div className="segmented-row">
             {QUALITY_LEVELS.map((q) => (
               <button

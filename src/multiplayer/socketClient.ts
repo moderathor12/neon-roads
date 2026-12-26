@@ -1,6 +1,6 @@
 import { io, Socket } from 'socket.io-client';
 import type { BiomeId } from '../shared/roadMath';
-import { useGameStore, type CarModelType, type PlayerInfo } from '../store/gameStore';
+import { liveCarState, useGameStore, type CarModelType, type PlayerInfo } from '../store/gameStore';
 
 interface RoomSnapshot {
   code: string;
@@ -98,7 +98,8 @@ class MultiplayerClient {
 
       for (const p of room.players) {
         if (p.id === socket.id) continue;
-        if (!remotePlayerTargets.has(p.id)) {
+        const existing = remotePlayerTargets.get(p.id);
+        if (!existing) {
           remotePlayerTargets.set(p.id, {
             id: p.id,
             s: p.s,
@@ -113,6 +114,14 @@ class MultiplayerClient {
             steer: p.steer,
             lastUpdate: performance.now(),
           });
+        } else if (existing.s === 0 && p.s !== 0) {
+          existing.s = p.s;
+          existing.lateral = p.lateral;
+          existing.x = p.x;
+          existing.y = p.y;
+          existing.z = p.z;
+          existing.yaw = p.yaw;
+          existing.pitch = p.pitch;
         }
       }
     });
@@ -148,6 +157,23 @@ class MultiplayerClient {
       socket.emit('room:create', { username, carColor, carModel, biome }, (res: { ok: boolean; error?: string; room?: RoomSnapshot }) => {
         if (!res?.ok) {
           useGameStore.getState().setMpState({ mpError: res?.error || 'Could not create room.' });
+        } else if (res.room) {
+          // Immediately broadcast host's real road position
+          this.sendState(
+            {
+              s: liveCarState.s,
+              lateral: liveCarState.lateral,
+              x: liveCarState.x,
+              y: liveCarState.y,
+              z: liveCarState.z,
+              yaw: liveCarState.yaw,
+              pitch: liveCarState.pitch,
+              roll: liveCarState.roll,
+              speed: liveCarState.speed,
+              steer: liveCarState.steer,
+            },
+            true,
+          );
         }
         resolve(res || { ok: false, error: 'No response from server.' });
       });
@@ -165,10 +191,65 @@ class MultiplayerClient {
       socket.emit('room:join', { code: clean, username, carColor, carModel }, (res: { ok: boolean; error?: string; room?: RoomSnapshot }) => {
         if (!res?.ok) {
           useGameStore.getState().setMpState({ mpError: res?.error || 'Could not join room.' });
+        } else if (res.room) {
+          // Snap local car next to the server-assigned slot near the host
+          const me = res.room.players.find((p) => p.id === socket.id);
+          if (me) {
+            liveCarState.s = me.s;
+            liveCarState.lateral = me.lateral;
+            liveCarState.x = me.x;
+            liveCarState.y = me.y;
+            liveCarState.z = me.z;
+            liveCarState.yaw = me.yaw;
+            liveCarState.pitch = me.pitch;
+            liveCarState.speed = me.speed || 24;
+            this.sendState(
+              {
+                s: liveCarState.s,
+                lateral: liveCarState.lateral,
+                x: liveCarState.x,
+                y: liveCarState.y,
+                z: liveCarState.z,
+                yaw: liveCarState.yaw,
+                pitch: liveCarState.pitch,
+                roll: 0,
+                speed: liveCarState.speed,
+                steer: 0,
+              },
+              true,
+            );
+          }
         }
         resolve(res || { ok: false, error: 'No response from server.' });
       });
     });
+  }
+
+  public syncToHost(): void {
+    const { hostId, myId, players } = useGameStore.getState();
+    if (!hostId || hostId === myId) return;
+    const target = remotePlayerTargets.get(hostId) || players.find((p) => p.id === hostId);
+    if (!target) return;
+    const myIdx = Math.max(1, players.findIndex((p) => p.id === myId));
+    const laneOffset = myIdx % 2 === 0 ? -3.0 : 3.0;
+    liveCarState.s = Math.max(0, target.s + 8);
+    liveCarState.lateral = Math.max(-4.5, Math.min(4.5, target.lateral + laneOffset));
+    liveCarState.speed = target.speed || 24;
+    this.sendState(
+      {
+        s: liveCarState.s,
+        lateral: liveCarState.lateral,
+        x: liveCarState.x,
+        y: liveCarState.y,
+        z: liveCarState.z,
+        yaw: liveCarState.yaw,
+        pitch: liveCarState.pitch,
+        roll: 0,
+        speed: liveCarState.speed,
+        steer: 0,
+      },
+      true,
+    );
   }
 
   public leaveRoom(): void {
@@ -193,22 +274,25 @@ class MultiplayerClient {
     }
   }
 
-  public sendState(state: {
-    s: number;
-    lateral: number;
-    x: number;
-    y: number;
-    z: number;
-    yaw: number;
-    pitch: number;
-    roll: number;
-    speed: number;
-    steer: number;
-  }): void {
+  public sendState(
+    state: {
+      s: number;
+      lateral: number;
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      pitch: number;
+      roll: number;
+      speed: number;
+      steer: number;
+    },
+    force = false,
+  ): void {
     if (!this.socket?.connected || !useGameStore.getState().roomCode) return;
     const now = performance.now();
     // Lightweight ~16 Hz update rate
-    if (now - this.lastEmitTime < 62) return;
+    if (!force && now - this.lastEmitTime < 62) return;
     this.lastEmitTime = now;
     this.socket.emit('player:state', state);
   }

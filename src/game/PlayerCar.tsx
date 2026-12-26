@@ -20,8 +20,8 @@ interface PlayerCarProps {
 }
 
 const CRUISE_SPEED = 24; // ~86 km/h calm default pace
-const MAX_SPEED = 44;    // ~158 km/h
-const MIN_SPEED = 10;    // ~36 km/h
+const MAX_SPEED = 92;    // ~331 km/h top speed (no low 158 cap!)
+const MIN_SPEED = 8;     // ~29 km/h
 
 /**
  * Local player vehicle with relaxing endless auto-cruise, smooth steering,
@@ -41,6 +41,8 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
   const camLookAt = useRef(new THREE.Vector3(0, 1.5, -12));
   const tmpVec = useRef(new THREE.Vector3());
 
+  const nightMode = useGameStore((s) => s.nightMode);
+  const headlightsOn = useGameStore((s) => s.headlightsOn);
   const accentColor = BIOMES[biome].edgeLineColor;
 
   useFrame((_, rawDelta) => {
@@ -74,7 +76,7 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
       if (liveInput.brake) targetSpeed = MIN_SPEED;
       brakingRef.current = liveInput.brake;
 
-      const accelRate = liveInput.brake ? 24 : liveInput.accelerate ? 16 : 6.5;
+      const accelRate = liveInput.brake ? 32 : liveInput.accelerate ? 22 : 7.5;
       if (liveCarState.speed < targetSpeed) {
         liveCarState.speed = Math.min(targetSpeed, liveCarState.speed + accelRate * dt);
       } else {
@@ -87,7 +89,7 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
       liveCarState.steer += (steerInput - liveCarState.steer) * Math.min(1, dt * steerLerp);
 
       // Lateral road movement (naturally follows road curvature)
-      const lateralSpeed = 9.2 * (0.65 + (liveCarState.speed / MAX_SPEED) * 0.55);
+      const lateralSpeed = 10.2 * (0.65 + Math.min(1.4, liveCarState.speed / 44) * 0.45);
       liveCarState.lateral += liveCarState.steer * lateralSpeed * dt;
       // Soft shoulder clamp so player never falls off the world
       if (liveCarState.lateral > MAX_LATERAL) {
@@ -161,7 +163,7 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
     camera.lookAt(camLookAt.current);
 
     // Subtle speed-based FOV breathing
-    const targetFov = (isPortrait ? 64 : 58) + ((liveCarState.speed - CRUISE_SPEED) / MAX_SPEED) * 8;
+    const targetFov = (isPortrait ? 64 : 58) + Math.min(18, Math.max(-4, (liveCarState.speed - CRUISE_SPEED) / 3.8));
     if ('fov' in camera) {
       const pCam = camera as THREE.PerspectiveCamera;
       pCam.fov += (targetFov - pCam.fov) * Math.min(1, dt * 3.5);
@@ -187,8 +189,8 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
       store.setTelemetry(speedKmh, liveCarState.distance / 1000);
     }
 
-    // Emit lightweight multiplayer state (~16 Hz)
-    if (store.roomCode && isPlaying) {
+    // Emit lightweight multiplayer state (~16 Hz), including while in room lobby so joiners spawn right next to host
+    if (store.roomCode && (isPlaying || isMenu)) {
       mpClient.sendState({
         s: liveCarState.s,
         lateral: liveCarState.lateral,
@@ -214,6 +216,8 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
           steerRef={steerRef}
           speedRef={speedRef}
           brakingRef={brakingRef}
+          headlightsOn={headlightsOn}
+          nightMode={nightMode}
         />
       </group>
     </group>

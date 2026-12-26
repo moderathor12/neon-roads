@@ -72,6 +72,22 @@ export const App: React.FC = () => {
           e.preventDefault();
           store.requestReset();
           break;
+        case 'KeyL':
+          e.preventDefault();
+          store.setHeadlightsOn(!store.headlightsOn);
+          break;
+        case 'KeyN':
+          e.preventDefault();
+          store.setNightMode(!store.nightMode);
+          break;
+        case 'KeyF':
+          e.preventDefault();
+          if (document.fullscreenElement) {
+            void document.exitFullscreen();
+          } else {
+            void document.documentElement.requestFullscreen?.();
+          }
+          break;
       }
     };
 

@@ -10,14 +10,19 @@ interface CarModelProps {
   steerRef?: React.MutableRefObject<number>;
   speedRef?: React.MutableRefObject<number>;
   brakingRef?: React.MutableRefObject<boolean>;
+  headlightsOn?: boolean;
+  nightMode?: boolean;
   isRemote?: boolean;
 }
 
 /**
- * Original stylized low-poly vehicle with 3 lightweight variants:
+ * Stylized low-poly vehicle collection with 6 distinct models:
  * - coupe (sleek balanced cruiser)
  * - sport (lower, wider, rear wing)
  * - suv (taller cabin, rugged stance)
+ * - hyper (ultra-low wedge hypercar with big aero wing & neon edge)
+ * - gt (modern grand tourer fastback with continuous front lightbar)
+ * - truck (futuristic electric pickup with open bed & roof lightbar)
  */
 export const CarModel: React.FC<CarModelProps> = ({
   color,
@@ -26,6 +31,8 @@ export const CarModel: React.FC<CarModelProps> = ({
   steerRef,
   speedRef,
   brakingRef,
+  headlightsOn = true,
+  nightMode = false,
   isRemote = false,
 }) => {
   const wheelFL = useRef<THREE.Group>(null);
@@ -35,58 +42,128 @@ export const CarModel: React.FC<CarModelProps> = ({
   const tailMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
   const dims = useMemo(() => {
-    if (model === 'sport') {
-      return {
-        bodyW: 1.92,
-        bodyH: 0.44,
-        bodyL: 4.35,
-        cabinW: 1.48,
-        cabinH: 0.44,
-        cabinL: 1.95,
-        cabinY: 0.94,
-        cabinZ: 0.15,
-        bodyY: 0.54,
-        wheelRadius: 0.34,
-        wheelTrack: 0.94,
-        frontZ: -1.32,
-        rearZ: 1.32,
-        spoiler: true,
-      };
+    switch (model) {
+      case 'sport':
+        return {
+          bodyW: 1.92,
+          bodyH: 0.44,
+          bodyL: 4.35,
+          cabinW: 1.48,
+          cabinH: 0.44,
+          cabinL: 1.95,
+          cabinY: 0.94,
+          cabinZ: 0.15,
+          bodyY: 0.54,
+          wheelRadius: 0.34,
+          wheelTrack: 0.94,
+          frontZ: -1.32,
+          rearZ: 1.32,
+          spoiler: true,
+          hyperWing: false,
+          bed: false,
+          roofBar: false,
+        };
+      case 'hyper':
+        return {
+          bodyW: 2.04,
+          bodyH: 0.38,
+          bodyL: 4.6,
+          cabinW: 1.36,
+          cabinH: 0.38,
+          cabinL: 1.85,
+          cabinY: 0.84,
+          cabinZ: 0.08,
+          bodyY: 0.48,
+          wheelRadius: 0.35,
+          wheelTrack: 1.0,
+          frontZ: -1.42,
+          rearZ: 1.4,
+          spoiler: false,
+          hyperWing: true,
+          bed: false,
+          roofBar: false,
+        };
+      case 'gt':
+        return {
+          bodyW: 1.94,
+          bodyH: 0.48,
+          bodyL: 4.48,
+          cabinW: 1.54,
+          cabinH: 0.46,
+          cabinL: 2.32,
+          cabinY: 0.96,
+          cabinZ: 0.25,
+          bodyY: 0.55,
+          wheelRadius: 0.35,
+          wheelTrack: 0.95,
+          frontZ: -1.36,
+          rearZ: 1.32,
+          spoiler: false,
+          hyperWing: false,
+          bed: false,
+          roofBar: false,
+        };
+      case 'truck':
+        return {
+          bodyW: 2.04,
+          bodyH: 0.64,
+          bodyL: 4.8,
+          cabinW: 1.84,
+          cabinH: 0.62,
+          cabinL: 1.95,
+          cabinY: 1.24,
+          cabinZ: -0.35,
+          bodyY: 0.68,
+          wheelRadius: 0.43,
+          wheelTrack: 1.0,
+          frontZ: -1.45,
+          rearZ: 1.42,
+          spoiler: false,
+          hyperWing: false,
+          bed: true,
+          roofBar: true,
+        };
+      case 'suv':
+        return {
+          bodyW: 1.96,
+          bodyH: 0.62,
+          bodyL: 4.45,
+          cabinW: 1.72,
+          cabinH: 0.64,
+          cabinL: 2.75,
+          cabinY: 1.24,
+          cabinZ: 0.32,
+          bodyY: 0.68,
+          wheelRadius: 0.4,
+          wheelTrack: 0.96,
+          frontZ: -1.34,
+          rearZ: 1.34,
+          spoiler: false,
+          hyperWing: false,
+          bed: false,
+          roofBar: false,
+        };
+      default:
+        return {
+          bodyW: 1.84,
+          bodyH: 0.5,
+          bodyL: 4.2,
+          cabinW: 1.5,
+          cabinH: 0.5,
+          cabinL: 2.1,
+          cabinY: 1.02,
+          cabinZ: 0.2,
+          bodyY: 0.58,
+          wheelRadius: 0.35,
+          wheelTrack: 0.91,
+          frontZ: -1.26,
+          rearZ: 1.26,
+          spoiler: false,
+          hyperWing: false,
+          bed: false,
+          roofBar: false,
+        };
     }
-    if (model === 'suv') {
-      return {
-        bodyW: 1.96,
-        bodyH: 0.62,
-        bodyL: 4.45,
-        cabinW: 1.72,
-        cabinH: 0.64,
-        cabinL: 2.75,
-        cabinY: 1.24,
-        cabinZ: 0.32,
-        bodyY: 0.68,
-        wheelRadius: 0.4,
-        wheelTrack: 0.96,
-        frontZ: -1.34,
-        rearZ: 1.34,
-        spoiler: false,
-      };
-    }
-    return {
-      bodyW: 1.84,
-      bodyH: 0.5,
-      bodyL: 4.2,
-      cabinW: 1.5,
-      cabinH: 0.5,
-      cabinL: 2.1,
-      cabinY: 1.02,
-      cabinZ: 0.2,
-      bodyY: 0.58,
-      wheelRadius: 0.35,
-      wheelTrack: 0.91,
-      frontZ: -1.26,
-      rearZ: 1.26,
-      spoiler: false,
-    };
   }, [model]);
 
   const wheelGeo = useMemo(
@@ -120,7 +197,7 @@ export const CarModel: React.FC<CarModelProps> = ({
     }
 
     if (tailMatRef.current) {
-      tailMatRef.current.emissiveIntensity = brakingRef?.current ? 3.2 : 1.55;
+      tailMatRef.current.emissiveIntensity = brakingRef?.current ? 3.8 : nightMode ? 2.6 : 1.55;
     }
   });
 
@@ -131,45 +208,69 @@ export const CarModel: React.FC<CarModelProps> = ({
     { ref: wheelRR, x: dims.wheelTrack, z: dims.rearZ },
   ];
 
+  const headlightIntensity = headlightsOn ? (nightMode ? 4.2 : 2.2) : 0.05;
+  const beamOpacity = nightMode ? 0.17 : 0.06;
+
   return (
     <group>
       {/* Ground contact shadow */}
       <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[dims.bodyW + 0.55, dims.bodyL + 0.5]} />
-        <meshBasicMaterial color="#05070e" transparent opacity={0.42} depthWrite={false} />
+        <meshBasicMaterial color="#05070e" transparent opacity={0.45} depthWrite={false} />
       </mesh>
 
       {/* Main chassis */}
       <mesh position={[0, dims.bodyY, 0]} castShadow={!isRemote} receiveShadow>
         <boxGeometry args={[dims.bodyW, dims.bodyH, dims.bodyL]} />
-        <meshStandardMaterial color={color} metalness={0.45} roughness={0.3} />
+        <meshStandardMaterial color={color} metalness={0.5} roughness={0.28} />
       </mesh>
 
       {/* Sloped hood detail */}
       <mesh position={[0, dims.bodyY + dims.bodyH * 0.42, -dims.bodyL * 0.25]} rotation={[0.08, 0, 0]}>
         <boxGeometry args={[dims.bodyW * 0.9, 0.14, dims.bodyL * 0.42]} />
-        <meshStandardMaterial color={color} metalness={0.5} roughness={0.28} />
+        <meshStandardMaterial color={color} metalness={0.52} roughness={0.26} />
       </mesh>
+
+      {/* Truck open cargo bed */}
+      {dims.bed && (
+        <mesh position={[0, dims.bodyY + dims.bodyH * 0.48, 1.38]}>
+          <boxGeometry args={[dims.bodyW * 0.84, 0.12, 1.65]} />
+          <meshStandardMaterial color="#111827" roughness={0.85} />
+        </mesh>
+      )}
 
       {/* Cabin / Roof */}
       <mesh position={[0, dims.cabinY, dims.cabinZ]} castShadow={!isRemote}>
         <boxGeometry args={[dims.cabinW, dims.cabinH, dims.cabinL]} />
-        <meshStandardMaterial color="#182234" metalness={0.75} roughness={0.18} />
+        <meshStandardMaterial color="#111b2e" metalness={0.8} roughness={0.14} />
       </mesh>
 
       {/* Painted roof cap */}
       <mesh position={[0, dims.cabinY + dims.cabinH * 0.5 + 0.02, dims.cabinZ]}>
         <boxGeometry args={[dims.cabinW * 0.92, 0.07, dims.cabinL * 0.86]} />
-        <meshStandardMaterial color={color} metalness={0.48} roughness={0.28} />
+        <meshStandardMaterial color={color} metalness={0.52} roughness={0.26} />
       </mesh>
+
+      {/* Pickup roof lightbar */}
+      {dims.roofBar && (
+        <mesh position={[0, dims.cabinY + dims.cabinH * 0.5 + 0.1, dims.cabinZ - dims.cabinL * 0.36]}>
+          <boxGeometry args={[dims.cabinW * 0.72, 0.09, 0.14]} />
+          <meshStandardMaterial
+            color="#e0f2fe"
+            emissive="#bae6fd"
+            emissiveIntensity={headlightsOn ? (nightMode ? 3.5 : 1.4) : 0.1}
+            toneMapped={false}
+          />
+        </mesh>
+      )}
 
       {/* Subtle neon under-accent strip on sides */}
       <mesh position={[-dims.bodyW * 0.505, dims.bodyY - dims.bodyH * 0.35, 0]}>
-        <boxGeometry args={[0.03, 0.06, dims.bodyL * 0.62]} />
+        <boxGeometry args={[0.03, 0.06, dims.bodyL * 0.64]} />
         <meshBasicMaterial color={accentColor} />
       </mesh>
       <mesh position={[dims.bodyW * 0.505, dims.bodyY - dims.bodyH * 0.35, 0]}>
-        <boxGeometry args={[0.03, 0.06, dims.bodyL * 0.62]} />
+        <boxGeometry args={[0.03, 0.06, dims.bodyL * 0.64]} />
         <meshBasicMaterial color={accentColor} />
       </mesh>
 
@@ -191,15 +292,106 @@ export const CarModel: React.FC<CarModelProps> = ({
         </group>
       )}
 
+      {/* Aggressive Hypercar rear wing */}
+      {dims.hyperWing && (
+        <group position={[0, dims.bodyY + dims.bodyH * 0.5 + 0.34, dims.bodyL * 0.45]}>
+          <mesh position={[-0.78, -0.15, 0]}>
+            <boxGeometry args={[0.07, 0.34, 0.22]} />
+            <meshStandardMaterial color="#0f172a" roughness={0.4} />
+          </mesh>
+          <mesh position={[0.78, -0.15, 0]}>
+            <boxGeometry args={[0.07, 0.34, 0.22]} />
+            <meshStandardMaterial color="#0f172a" roughness={0.4} />
+          </mesh>
+          <mesh position={[0, 0.04, 0]}>
+            <boxGeometry args={[dims.bodyW * 1.02, 0.06, 0.36]} />
+            <meshStandardMaterial color="#0f172a" metalness={0.7} roughness={0.2} />
+          </mesh>
+          <mesh position={[0, 0.04, 0.18]}>
+            <boxGeometry args={[dims.bodyW * 0.98, 0.04, 0.04]} />
+            <meshBasicMaterial color={accentColor} toneMapped={false} />
+          </mesh>
+        </group>
+      )}
+
       {/* Headlights */}
-      <mesh position={[-dims.bodyW * 0.33, dims.bodyY + 0.04, -dims.bodyL * 0.502]}>
-        <boxGeometry args={[0.42, 0.13, 0.04]} />
-        <meshStandardMaterial color="#fff8e1" emissive="#fff3c4" emissiveIntensity={2.2} toneMapped={false} />
-      </mesh>
-      <mesh position={[dims.bodyW * 0.33, dims.bodyY + 0.04, -dims.bodyL * 0.502]}>
-        <boxGeometry args={[0.42, 0.13, 0.04]} />
-        <meshStandardMaterial color="#fff8e1" emissive="#fff3c4" emissiveIntensity={2.2} toneMapped={false} />
-      </mesh>
+      {model === 'gt' || model === 'hyper' ? (
+        <mesh position={[0, dims.bodyY + 0.04, -dims.bodyL * 0.502]}>
+          <boxGeometry args={[dims.bodyW * 0.86, 0.09, 0.04]} />
+          <meshStandardMaterial
+            color="#fff8e1"
+            emissive="#fff3c4"
+            emissiveIntensity={headlightIntensity}
+            toneMapped={false}
+          />
+        </mesh>
+      ) : (
+        <>
+          <mesh position={[-dims.bodyW * 0.33, dims.bodyY + 0.04, -dims.bodyL * 0.502]}>
+            <boxGeometry args={[0.42, 0.13, 0.04]} />
+            <meshStandardMaterial
+              color="#fff8e1"
+              emissive="#fff3c4"
+              emissiveIntensity={headlightIntensity}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh position={[dims.bodyW * 0.33, dims.bodyY + 0.04, -dims.bodyL * 0.502]}>
+            <boxGeometry args={[0.42, 0.13, 0.04]} />
+            <meshStandardMaterial
+              color="#fff8e1"
+              emissive="#fff3c4"
+              emissiveIntensity={headlightIntensity}
+              toneMapped={false}
+            />
+          </mesh>
+        </>
+      )}
+
+      {/* Headlight volumetric beams (visible when headlights are ON) */}
+      {headlightsOn && (
+        <group>
+          <mesh
+            position={[-dims.bodyW * 0.3, dims.bodyY - 0.14, -dims.bodyL * 0.5 - 9.2]}
+            rotation={[Math.PI / 2 - 0.04, 0, 0]}
+          >
+            <coneGeometry args={[2.1, 18, 12, 1, true]} />
+            <meshBasicMaterial
+              color="#fff6d6"
+              transparent
+              opacity={beamOpacity}
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+          <mesh
+            position={[dims.bodyW * 0.3, dims.bodyY - 0.14, -dims.bodyL * 0.5 - 9.2]}
+            rotation={[Math.PI / 2 - 0.04, 0, 0]}
+          >
+            <coneGeometry args={[2.1, 18, 12, 1, true]} />
+            <meshBasicMaterial
+              color="#fff6d6"
+              transparent
+              opacity={beamOpacity}
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        </group>
+      )}
+
+      {/* Dynamic road illumination for local car at night */}
+      {!isRemote && headlightsOn && nightMode && (
+        <pointLight
+          position={[0, dims.bodyY + 0.8, -dims.bodyL * 0.5 - 8.5]}
+          color="#fff4d1"
+          intensity={34}
+          distance={46}
+          decay={1.4}
+        />
+      )}
 
       {/* Continuous glowing neon taillight bar */}
       <mesh position={[0, dims.bodyY + 0.06, dims.bodyL * 0.502]}>

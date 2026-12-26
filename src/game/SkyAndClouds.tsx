@@ -7,6 +7,7 @@ import { liveCarState } from '../store/gameStore';
 interface SkyAndCloudsProps {
   biome: BiomeId;
   quality: 'low' | 'medium' | 'high';
+  nightMode?: boolean;
 }
 
 const SKY_VERTEX = `
@@ -30,7 +31,7 @@ const SKY_FRAGMENT = `
   }
 `;
 
-export const SkyAndClouds: React.FC<SkyAndCloudsProps> = ({ biome, quality }) => {
+export const SkyAndClouds: React.FC<SkyAndCloudsProps> = ({ biome, quality, nightMode = false }) => {
   const cfg = BIOMES[biome];
   const groupRef = useRef<THREE.Group>(null);
   const cloudGroupRef = useRef<THREE.Group>(null);
@@ -42,22 +43,39 @@ export const SkyAndClouds: React.FC<SkyAndCloudsProps> = ({ biome, quality }) =>
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
-        topColor: { value: new THREE.Color(cfg.skyTop) },
-        horizonColor: { value: new THREE.Color(cfg.skyHorizon) },
+        topColor: { value: new THREE.Color(nightMode ? '#050816' : cfg.skyTop) },
+        horizonColor: { value: new THREE.Color(nightMode ? '#141e42' : cfg.skyHorizon) },
       },
     });
   }, []);
 
   React.useEffect(() => {
-    skyMat.uniforms.topColor.value.set(cfg.skyTop);
-    skyMat.uniforms.horizonColor.value.set(cfg.skyHorizon);
-  }, [cfg.skyTop, cfg.skyHorizon, skyMat]);
+    skyMat.uniforms.topColor.value.set(nightMode ? '#050816' : cfg.skyTop);
+    skyMat.uniforms.horizonColor.value.set(nightMode ? '#141e42' : cfg.skyHorizon);
+  }, [cfg.skyTop, cfg.skyHorizon, nightMode, skyMat]);
+
+  const starGeo = useMemo(() => {
+    const count = 260;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(0.18 + Math.random() * 0.82);
+      const r = 470;
+      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = r * Math.cos(phi);
+      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    return geo;
+  }, []);
 
   React.useEffect(() => {
     return () => {
       skyMat.dispose();
+      starGeo.dispose();
     };
-  }, [skyMat]);
+  }, [skyMat, starGeo]);
 
   const clouds = useMemo(() => {
     const count = quality === 'low' ? 10 : quality === 'medium' ? 15 : 22;
@@ -91,11 +109,18 @@ export const SkyAndClouds: React.FC<SkyAndCloudsProps> = ({ biome, quality }) =>
         <sphereGeometry args={[520, 24, 16]} />
       </mesh>
 
-      {/* Soft sun disc */}
+      {/* Soft sun or glowing moon disc */}
       <mesh position={cfg.sunPos}>
-        <circleGeometry args={[32, 24]} />
-        <meshBasicMaterial color={cfg.sunColor} fog={false} toneMapped={false} />
+        <circleGeometry args={[nightMode ? 18 : 32, 24]} />
+        <meshBasicMaterial color={nightMode ? '#e8f0ff' : cfg.sunColor} fog={false} toneMapped={false} />
       </mesh>
+
+      {/* Night stars */}
+      {nightMode && (
+        <points geometry={starGeo} frustumCulled={false}>
+          <pointsMaterial color="#e2e8f0" size={2.2} sizeAttenuation={false} transparent opacity={0.85} fog={false} />
+        </points>
+      )}
 
       {/* Stylized floating clouds */}
       <group ref={cloudGroupRef}>
@@ -103,15 +128,15 @@ export const SkyAndClouds: React.FC<SkyAndCloudsProps> = ({ biome, quality }) =>
           <group key={idx} position={[c.x, c.y, c.z]} scale={c.scale}>
             <mesh>
               <dodecahedronGeometry args={[10, 0]} />
-              <meshBasicMaterial color={cfg.cloudColor} transparent opacity={0.78} fog={false} />
+              <meshBasicMaterial color={nightMode ? '#1e2948' : cfg.cloudColor} transparent opacity={nightMode ? 0.55 : 0.78} fog={false} />
             </mesh>
             <mesh position={[9, -2, 2]} scale={[0.8, 0.65, 0.75]}>
               <dodecahedronGeometry args={[8.5, 0]} />
-              <meshBasicMaterial color={cfg.cloudColor} transparent opacity={0.72} fog={false} />
+              <meshBasicMaterial color={nightMode ? '#1e2948' : cfg.cloudColor} transparent opacity={nightMode ? 0.5 : 0.72} fog={false} />
             </mesh>
             <mesh position={[-8, -2.5, -1]} scale={[0.75, 0.6, 0.7]}>
               <dodecahedronGeometry args={[8, 0]} />
-              <meshBasicMaterial color={cfg.cloudColor} transparent opacity={0.7} fog={false} />
+              <meshBasicMaterial color={nightMode ? '#1e2948' : cfg.cloudColor} transparent opacity={nightMode ? 0.45 : 0.7} fog={false} />
             </mesh>
           </group>
         ))}

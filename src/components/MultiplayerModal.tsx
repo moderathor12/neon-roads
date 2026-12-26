@@ -61,6 +61,7 @@ export const MultiplayerModal: React.FC = () => {
   };
 
   const handleStartDrive = () => {
+    mpClient.syncToHost();
     setActiveModal('none');
     setMode('playing');
   };

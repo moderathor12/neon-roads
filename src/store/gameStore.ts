@@ -3,7 +3,7 @@ import type { BiomeId } from '../shared/roadMath';
 
 export type GameMode = 'menu' | 'playing' | 'paused';
 export type GraphicsQuality = 'low' | 'medium' | 'high';
-export type CarModelType = 'coupe' | 'suv' | 'sport';
+export type CarModelType = 'coupe' | 'suv' | 'sport' | 'hyper' | 'gt' | 'truck';
 export type ActiveModal = 'none' | 'multiplayer' | 'settings';
 
 export interface PlayerInfo {
@@ -96,6 +96,13 @@ export interface GameState {
   carColor: string;
   carModel: CarModelType;
 
+  // Lighting / atmosphere
+  nightMode: boolean;
+  headlightsOn: boolean;
+
+  // Draggable HUD stat pill position (null = default centered)
+  hudStatPos: { x: number; y: number } | null;
+
   // Audio
   muted: boolean;
   masterVolume: number;
@@ -126,6 +133,9 @@ export interface GameState {
   setUsername: (username: string) => void;
   setCarColor: (color: string) => void;
   setCarModel: (model: CarModelType) => void;
+  setNightMode: (nightMode: boolean) => void;
+  setHeadlightsOn: (headlightsOn: boolean) => void;
+  setHudStatPos: (pos: { x: number; y: number } | null) => void;
   setMuted: (muted: boolean) => void;
   setAudioVolumes: (partial: Partial<Pick<GameState, 'masterVolume' | 'engineVolume' | 'ambientVolume' | 'musicVolume'>>) => void;
   setTelemetry: (speedKmh: number, distanceKm: number) => void;
@@ -134,6 +144,21 @@ export interface GameState {
   // Multiplayer actions
   setMpState: (partial: Partial<Pick<GameState, 'mpConnected' | 'mpConnecting' | 'mpError' | 'roomCode' | 'hostId' | 'myId' | 'players'>>) => void;
   clearRoom: () => void;
+}
+
+function loadHudStatPos(): { x: number; y: number } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem('neon_roads_hud_pos');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.x === 'number' && typeof parsed?.y === 'number') {
+      return { x: parsed.x, y: parsed.y };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
 }
 
 const initialMobile = detectIsMobile();
@@ -150,6 +175,10 @@ export const useGameStore = create<GameState>((set) => ({
   username: defaultUsername(),
   carColor: '#38bdf8',
   carModel: 'coupe',
+
+  nightMode: false,
+  headlightsOn: true,
+  hudStatPos: loadHudStatPos(),
 
   muted: false,
   masterVolume: 0.7,
@@ -183,6 +212,18 @@ export const useGameStore = create<GameState>((set) => ({
   },
   setCarColor: (carColor) => set({ carColor }),
   setCarModel: (carModel) => set({ carModel }),
+  setNightMode: (nightMode) => set({ nightMode }),
+  setHeadlightsOn: (headlightsOn) => set({ headlightsOn }),
+  setHudStatPos: (hudStatPos) => {
+    if (typeof window !== 'undefined') {
+      if (hudStatPos) {
+        window.localStorage.setItem('neon_roads_hud_pos', JSON.stringify(hudStatPos));
+      } else {
+        window.localStorage.removeItem('neon_roads_hud_pos');
+      }
+    }
+    set({ hudStatPos });
+  },
   setMuted: (muted) => set({ muted }),
   setAudioVolumes: (partial) => set(partial),
   setTelemetry: (speedKmh, distanceKm) => set({ speedKmh, distanceKm }),
