@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BIOMES, MAX_LATERAL, roadToWorld, type BiomeId } from '../shared/roadMath';
 import {
+  CAR_SPECS,
   liveCarState,
   liveInput,
   useGameStore,
@@ -20,7 +21,6 @@ interface PlayerCarProps {
 }
 
 const CRUISE_SPEED = 24; // ~86 km/h calm default pace
-const MAX_SPEED = 92;    // ~331 km/h top speed
 const MIN_SPEED = 0;     // Full stop (0 km/h) supported!
 
 // Collision envelope (meters)
@@ -87,16 +87,19 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
       // - Holding Brake (S / Down / -) smoothly slows all the way to 0 km/h and stays parked!
       // - Pressing Accelerate (W / Up / +) releases park and boosts up to 331 km/h.
       // - When neither is pressed: cruises calmly unless stopped at 0 km/h.
+      const spec = CAR_SPECS[store.carModel];
+      const maxSpeed = spec.maxSpeedMs;
+
       if (liveInput.accelerate) {
         parkedRef.current = false;
       }
 
       let targetSpeed = parkedRef.current ? 0 : CRUISE_SPEED;
-      if (liveInput.accelerate) targetSpeed = MAX_SPEED;
+      if (liveInput.accelerate) targetSpeed = maxSpeed;
       if (liveInput.brake) targetSpeed = MIN_SPEED;
       brakingRef.current = liveInput.brake || liveCarState.speed < 0.2;
 
-      const accelRate = liveInput.brake ? 36 : liveInput.accelerate ? 24 : 8.5;
+      const accelRate = liveInput.brake ? 36 : liveInput.accelerate ? spec.accelRate : 8.5;
       if (liveCarState.speed < targetSpeed) {
         liveCarState.speed = Math.min(targetSpeed, liveCarState.speed + accelRate * dt);
       } else {
@@ -158,7 +161,7 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
               liveCarState.speed = Math.max(0, other.speed * 0.9 + liveCarState.speed * 0.1);
             } else if (pushS > 0 && other.speed > liveCarState.speed) {
               // Nudged from behind -> slight forward boost
-              liveCarState.speed = Math.min(MAX_SPEED, liveCarState.speed + 4.5);
+              liveCarState.speed = Math.min(CAR_SPECS[store.carModel].maxSpeedMs, liveCarState.speed + 4.5);
               parkedRef.current = false;
             }
           }

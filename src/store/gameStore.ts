@@ -31,6 +31,32 @@ export interface InputState {
   brake: boolean;
 }
 
+export interface CarSpec {
+  id: CarModelType;
+  label: string;
+  maxSpeedKmh: number;
+  maxSpeedMs: number;
+  accelRate: number;
+}
+
+export const CAR_SPECS: Record<CarModelType, CarSpec> = {
+  truck: { id: 'truck', label: 'Truck', maxSpeedKmh: 170, maxSpeedMs: 170 / 3.6, accelRate: 15 },
+  suv:   { id: 'suv',   label: 'SUV',   maxSpeedKmh: 195, maxSpeedMs: 195 / 3.6, accelRate: 18 },
+  coupe: { id: 'coupe', label: 'Coupe', maxSpeedKmh: 230, maxSpeedMs: 230 / 3.6, accelRate: 21 },
+  gt:    { id: 'gt',    label: 'GT',    maxSpeedKmh: 275, maxSpeedMs: 275 / 3.6, accelRate: 25 },
+  sport: { id: 'sport', label: 'Sport', maxSpeedKmh: 305, maxSpeedMs: 305 / 3.6, accelRate: 28 },
+  hyper: { id: 'hyper', label: 'Hyper', maxSpeedKmh: 350, maxSpeedMs: 350 / 3.6, accelRate: 34 },
+};
+
+export const CAR_SPEC_LIST: CarSpec[] = [
+  CAR_SPECS.coupe,
+  CAR_SPECS.sport,
+  CAR_SPECS.suv,
+  CAR_SPECS.hyper,
+  CAR_SPECS.gt,
+  CAR_SPECS.truck,
+];
+
 export const CAR_COLORS = [
   { name: 'Cyan Pulse', hex: '#38bdf8' },
   { name: 'Sunset Coral', hex: '#ff6b6b' },
@@ -181,7 +207,7 @@ export const useGameStore = create<GameState>((set) => ({
   carModel: 'coupe',
 
   nightMode: false,
-  headlightsOn: true,
+  headlightsOn: false,
   cameraMode: 'chase',
   hudStatPos: loadHudStatPos(),
 
@@ -217,7 +243,7 @@ export const useGameStore = create<GameState>((set) => ({
   },
   setCarColor: (carColor) => set({ carColor }),
   setCarModel: (carModel) => set({ carModel }),
-  setNightMode: (nightMode) => set({ nightMode }),
+  setNightMode: (nightMode) => set({ nightMode, headlightsOn: nightMode }),
   setHeadlightsOn: (headlightsOn) => set({ headlightsOn }),
   setCameraMode: (cameraMode) => set({ cameraMode }),
   cycleCameraMode: () =>

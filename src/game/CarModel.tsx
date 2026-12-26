@@ -24,6 +24,42 @@ interface CarModelProps {
  * - gt (modern grand tourer fastback with continuous front lightbar)
  * - truck (futuristic electric pickup with open bed & roof lightbar)
  */
+let cachedBeamTex: THREE.CanvasTexture | null = null;
+function getHeadlightBeamTexture(): THREE.CanvasTexture {
+  if (cachedBeamTex) return cachedBeamTex;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Draw two soft feathered headlight beams fading cleanly forward into darkness
+    const drawBeam = (cx: number) => {
+      const grad = ctx.createRadialGradient(cx, 488, 6, cx, 270, 240);
+      grad.addColorStop(0.0, 'rgba(255, 248, 214, 0.85)');
+      grad.addColorStop(0.18, 'rgba(255, 244, 198, 0.42)');
+      grad.addColorStop(0.55, 'rgba(255, 238, 185, 0.14)');
+      grad.addColorStop(1.0, 'rgba(255, 238, 185, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(cx - 18, 505);
+      ctx.quadraticCurveTo(cx - 125, 250, cx - 108, 12);
+      ctx.lineTo(cx + 108, 12);
+      ctx.quadraticCurveTo(cx + 125, 250, cx + 18, 505);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    drawBeam(92);
+    drawBeam(164);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  cachedBeamTex = tex;
+  return tex;
+}
+
 export const CarModel: React.FC<CarModelProps> = ({
   color,
   model,
@@ -31,7 +67,7 @@ export const CarModel: React.FC<CarModelProps> = ({
   steerRef,
   speedRef,
   brakingRef,
-  headlightsOn = true,
+  headlightsOn = false,
   nightMode = false,
   isRemote = false,
 }) => {
@@ -208,8 +244,9 @@ export const CarModel: React.FC<CarModelProps> = ({
     { ref: wheelRR, x: dims.wheelTrack, z: dims.rearZ },
   ];
 
-  const headlightIntensity = headlightsOn ? (nightMode ? 4.2 : 2.2) : 0.05;
-  const beamOpacity = nightMode ? 0.17 : 0.06;
+  const activeHeadlights = headlightsOn && nightMode;
+  const headlightIntensity = activeHeadlights ? 4.4 : 0.25;
+  const beamTexture = useMemo(() => getHeadlightBeamTexture(), []);
 
   return (
     <group>
@@ -348,48 +385,32 @@ export const CarModel: React.FC<CarModelProps> = ({
         </>
       )}
 
-      {/* Headlight volumetric beams (visible when headlights are ON) */}
-      {headlightsOn && (
-        <group>
-          <mesh
-            position={[-dims.bodyW * 0.3, dims.bodyY - 0.14, -dims.bodyL * 0.5 - 9.2]}
-            rotation={[Math.PI / 2 - 0.04, 0, 0]}
-          >
-            <coneGeometry args={[2.1, 18, 12, 1, true]} />
-            <meshBasicMaterial
-              color="#fff6d6"
-              transparent
-              opacity={beamOpacity}
-              depthWrite={false}
-              blending={THREE.AdditiveBlending}
-              side={THREE.DoubleSide}
-            />
-          </mesh>
-          <mesh
-            position={[dims.bodyW * 0.3, dims.bodyY - 0.14, -dims.bodyL * 0.5 - 9.2]}
-            rotation={[Math.PI / 2 - 0.04, 0, 0]}
-          >
-            <coneGeometry args={[2.1, 18, 12, 1, true]} />
-            <meshBasicMaterial
-              color="#fff6d6"
-              transparent
-              opacity={beamOpacity}
-              depthWrite={false}
-              blending={THREE.AdditiveBlending}
-              side={THREE.DoubleSide}
-            />
-          </mesh>
-        </group>
+      {/* Smooth feathered headlight light pool on the road (only at night when headlights are ON) */}
+      {activeHeadlights && (
+        <mesh
+          position={[0, 0.09, -dims.bodyL * 0.5 - 12.2]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
+          <planeGeometry args={[10.5, 24.5]} />
+          <meshBasicMaterial
+            map={beamTexture}
+            transparent
+            opacity={isRemote ? 0.35 : 0.62}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            toneMapped={false}
+          />
+        </mesh>
       )}
 
       {/* Dynamic road illumination for local car at night */}
-      {!isRemote && headlightsOn && nightMode && (
+      {!isRemote && activeHeadlights && (
         <pointLight
-          position={[0, dims.bodyY + 0.8, -dims.bodyL * 0.5 - 8.5]}
+          position={[0, dims.bodyY + 1.1, -dims.bodyL * 0.5 - 10.5]}
           color="#fff4d1"
-          intensity={34}
-          distance={46}
-          decay={1.4}
+          intensity={38}
+          distance={52}
+          decay={1.35}
         />
       )}
 

@@ -156,14 +156,16 @@ export const Hud: React.FC = () => {
           >
             {nightMode ? '☾' : '☀'}
           </button>
-          <button
-            className={`hud-btn ${headlightsOn ? 'active-warm' : ''}`}
-            onClick={() => setHeadlightsOn(!headlightsOn)}
-            title="Headlights (L)"
-            aria-label="Toggle Headlights"
-          >
-            ◉
-          </button>
+          {nightMode && (
+            <button
+              className={`hud-btn ${headlightsOn ? 'active-warm' : ''}`}
+              onClick={() => setHeadlightsOn(!headlightsOn)}
+              title="Headlights (L)"
+              aria-label="Toggle Headlights"
+            >
+              ◉
+            </button>
+          )}
           <button
             className={`hud-btn ${isFullscreen ? 'active' : ''}`}
             onClick={toggleFullscreen}

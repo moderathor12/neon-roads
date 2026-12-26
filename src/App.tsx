@@ -74,7 +74,9 @@ export const App: React.FC = () => {
           break;
         case 'KeyL':
           e.preventDefault();
-          store.setHeadlightsOn(!store.headlightsOn);
+          if (store.nightMode) {
+            store.setHeadlightsOn(!store.headlightsOn);
+          }
           break;
         case 'KeyN':
           e.preventDefault();

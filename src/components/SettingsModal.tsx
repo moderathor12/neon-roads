@@ -2,21 +2,12 @@ import React from 'react';
 import { BIOME_LIST, type BiomeId } from '../shared/roadMath';
 import {
   CAR_COLORS,
+  CAR_SPEC_LIST,
   useGameStore,
   type CameraMode,
-  type CarModelType,
   type GraphicsQuality,
 } from '../store/gameStore';
 import { mpClient } from '../multiplayer/socketClient';
-
-const CAR_MODELS: Array<{ id: CarModelType; label: string }> = [
-  { id: 'coupe', label: 'Coupe' },
-  { id: 'sport', label: 'Sport' },
-  { id: 'suv', label: 'SUV' },
-  { id: 'hyper', label: 'Hyper' },
-  { id: 'gt', label: 'GT' },
-  { id: 'truck', label: 'Truck' },
-];
 
 const QUALITY_LEVELS: Array<{ id: GraphicsQuality; label: string }> = [
   { id: 'low', label: 'Low' },
@@ -105,9 +96,9 @@ export const SettingsModal: React.FC = () => {
         </div>
 
         <div className="field-group">
-          <span className="field-label">Vehicle Style</span>
+          <span className="field-label">Vehicle Style (Top Speed)</span>
           <div className="segmented-row">
-            {CAR_MODELS.map((m) => (
+            {CAR_SPEC_LIST.map((m) => (
               <button
                 key={m.id}
                 className={`seg-btn ${carModel === m.id ? 'active' : ''}`}
@@ -116,7 +107,7 @@ export const SettingsModal: React.FC = () => {
                   mpClient.updateProfile({ carModel: m.id });
                 }}
               >
-                {m.label}
+                {m.label} · {m.maxSpeedKmh}
               </button>
             ))}
           </div>
