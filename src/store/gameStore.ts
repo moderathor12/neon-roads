@@ -1,0 +1,201 @@
+import { create } from 'zustand';
+import type { BiomeId } from '../shared/roadMath';
+
+export type GameMode = 'menu' | 'playing' | 'paused';
+export type GraphicsQuality = 'low' | 'medium' | 'high';
+export type CarModelType = 'coupe' | 'suv' | 'sport';
+export type ActiveModal = 'none' | 'multiplayer' | 'settings';
+
+export interface PlayerInfo {
+  id: string;
+  username: string;
+  carColor: string;
+  carModel: CarModelType;
+  s: number;
+  lateral: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  roll: number;
+  speed: number;
+  steer: number;
+}
+
+export interface InputState {
+  left: boolean;
+  right: boolean;
+  accelerate: boolean;
+  brake: boolean;
+}
+
+export const CAR_COLORS = [
+  { name: 'Cyan Pulse', hex: '#38bdf8' },
+  { name: 'Sunset Coral', hex: '#ff6b6b' },
+  { name: 'Mint Drift', hex: '#34d399' },
+  { name: 'Amber Glow', hex: '#fbbf24' },
+  { name: 'Violet Mist', hex: '#a78bfa' },
+  { name: 'Pearl White', hex: '#f1f5f9' },
+  { name: 'Obsidian', hex: '#334155' },
+  { name: 'Neon Pink', hex: '#f472b6' },
+];
+
+function detectIsMobile(): boolean {
+  if (typeof window === 'undefined') return false;
+  const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  const narrow = window.innerWidth <= 900;
+  const mobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  return mobileUA || (touch && narrow);
+}
+
+function defaultUsername(): string {
+  const saved = typeof window !== 'undefined' ? window.localStorage.getItem('neon_roads_username') : null;
+  if (saved) return saved;
+  const num = Math.floor(100 + Math.random() * 899);
+  return `Driver${num}`;
+}
+
+/**
+ * High-frequency mutable state read directly inside useFrame (60 FPS)
+ * without causing React re-renders.
+ */
+export const liveInput: InputState = {
+  left: false,
+  right: false,
+  accelerate: false,
+  brake: false,
+};
+
+export const liveCarState = {
+  s: 0,
+  lateral: 0,
+  x: 0,
+  y: 0,
+  z: 0,
+  yaw: 0,
+  pitch: 0,
+  roll: 0,
+  speed: 22,
+  steer: 0,
+  distance: 0,
+  resetRequested: false,
+};
+
+export interface GameState {
+  mode: GameMode;
+  activeModal: ActiveModal;
+  isMobile: boolean;
+  isPortrait: boolean;
+  quality: GraphicsQuality;
+  biome: BiomeId;
+  worldSeed: number;
+
+  // Player customization
+  username: string;
+  carColor: string;
+  carModel: CarModelType;
+
+  // Audio
+  muted: boolean;
+  masterVolume: number;
+  engineVolume: number;
+  ambientVolume: number;
+  musicVolume: number;
+
+  // Throttled HUD telemetry
+  speedKmh: number;
+  distanceKm: number;
+
+  // Multiplayer
+  mpConnected: boolean;
+  mpConnecting: boolean;
+  mpError: string | null;
+  roomCode: string | null;
+  hostId: string | null;
+  myId: string | null;
+  players: PlayerInfo[];
+
+  // Actions
+  setMode: (mode: GameMode) => void;
+  setActiveModal: (modal: ActiveModal) => void;
+  setDeviceState: (isMobile: boolean, isPortrait: boolean) => void;
+  setQuality: (quality: GraphicsQuality) => void;
+  setBiome: (biome: BiomeId) => void;
+  setWorldSeed: (seed: number) => void;
+  setUsername: (username: string) => void;
+  setCarColor: (color: string) => void;
+  setCarModel: (model: CarModelType) => void;
+  setMuted: (muted: boolean) => void;
+  setAudioVolumes: (partial: Partial<Pick<GameState, 'masterVolume' | 'engineVolume' | 'ambientVolume' | 'musicVolume'>>) => void;
+  setTelemetry: (speedKmh: number, distanceKm: number) => void;
+  requestReset: () => void;
+
+  // Multiplayer actions
+  setMpState: (partial: Partial<Pick<GameState, 'mpConnected' | 'mpConnecting' | 'mpError' | 'roomCode' | 'hostId' | 'myId' | 'players'>>) => void;
+  clearRoom: () => void;
+}
+
+const initialMobile = detectIsMobile();
+
+export const useGameStore = create<GameState>((set) => ({
+  mode: 'menu',
+  activeModal: 'none',
+  isMobile: initialMobile,
+  isPortrait: typeof window !== 'undefined' ? window.innerHeight > window.innerWidth : false,
+  quality: initialMobile ? 'low' : 'high',
+  biome: 'countryside',
+  worldSeed: 202607,
+
+  username: defaultUsername(),
+  carColor: '#38bdf8',
+  carModel: 'coupe',
+
+  muted: false,
+  masterVolume: 0.7,
+  engineVolume: 0.45,
+  ambientVolume: 0.55,
+  musicVolume: 0.4,
+
+  speedKmh: 0,
+  distanceKm: 0,
+
+  mpConnected: false,
+  mpConnecting: false,
+  mpError: null,
+  roomCode: null,
+  hostId: null,
+  myId: null,
+  players: [],
+
+  setMode: (mode) => set({ mode }),
+  setActiveModal: (activeModal) => set({ activeModal }),
+  setDeviceState: (isMobile, isPortrait) => set({ isMobile, isPortrait }),
+  setQuality: (quality) => set({ quality }),
+  setBiome: (biome) => set({ biome }),
+  setWorldSeed: (worldSeed) => set({ worldSeed }),
+  setUsername: (username) => {
+    const clean = username.trim().slice(0, 18) || 'Driver';
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('neon_roads_username', clean);
+    }
+    set({ username: clean });
+  },
+  setCarColor: (carColor) => set({ carColor }),
+  setCarModel: (carModel) => set({ carModel }),
+  setMuted: (muted) => set({ muted }),
+  setAudioVolumes: (partial) => set(partial),
+  setTelemetry: (speedKmh, distanceKm) => set({ speedKmh, distanceKm }),
+  requestReset: () => {
+    liveCarState.resetRequested = true;
+  },
+
+  setMpState: (partial) => set(partial),
+  clearRoom: () =>
+    set({
+      roomCode: null,
+      hostId: null,
+      players: [],
+      mpError: null,
+    }),
+}));
