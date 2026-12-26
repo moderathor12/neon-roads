@@ -534,24 +534,24 @@ export const CarModel: React.FC<CarModelProps> = ({
             <meshBasicMaterial color={accentColor} toneMapped={false} />
           </mesh>
 
-          {/* Driver recessed instrument cluster raised ABOVE wheel rim so speed is 100% readable */}
-          <mesh position={[0, 0.2, -0.28]} rotation={[-0.14, 0, 0]}>
-            <boxGeometry args={[0.72, 0.24, 0.06]} />
+          {/* Sleek low-profile instrument cluster tucked flush so the entire road ahead is wide open */}
+          <mesh position={[0, 0.085, -0.26]} rotation={[-0.14, 0, 0]}>
+            <boxGeometry args={[0.64, 0.175, 0.05]} />
             <meshStandardMaterial color="#050811" roughness={0.35} metalness={0.5} />
           </mesh>
-          <mesh position={[0, 0.202, -0.246]} rotation={[-0.14, 0, 0]}>
-            <planeGeometry args={[0.66, 0.21]} />
+          <mesh position={[0, 0.087, -0.232]} rotation={[-0.14, 0, 0]}>
+            <planeGeometry args={[0.58, 0.15]} />
             <meshBasicMaterial map={dashTex} toneMapped={false} />
           </mesh>
 
-          {/* Live Car Radio & Media Display (angled cleanly toward driver) */}
-          <group position={[0.53, 0.14, -0.18]} rotation={[-0.14, -0.32, 0]}>
+          {/* Live Car Radio & Media Display (tucked low next to cluster) */}
+          <group position={[0.5, 0.068, -0.19]} rotation={[-0.14, -0.32, 0]}>
             <mesh>
-              <boxGeometry args={[0.42, 0.25, 0.032]} />
+              <boxGeometry args={[0.36, 0.19, 0.03]} />
               <meshStandardMaterial color="#050811" roughness={0.3} metalness={0.6} />
             </mesh>
-            <mesh position={[0, 0, 0.019]}>
-              <planeGeometry args={[0.38, 0.22]} />
+            <mesh position={[0, 0, 0.017]}>
+              <planeGeometry args={[0.33, 0.168]} />
               <meshBasicMaterial map={radioTex} toneMapped={false} />
             </mesh>
           </group>
@@ -606,8 +606,8 @@ export const CarModel: React.FC<CarModelProps> = ({
             <meshStandardMaterial color={color} metalness={0.5} roughness={0.28} />
           </mesh>
 
-          {/* Lowered sports steering wheel so instrument cluster above is 100% unobstructed */}
-          <group ref={steeringWheelRef} position={[0, -0.085, 0.14]} rotation={[-0.36, 0, 0]}>
+          {/* Lowered sports steering wheel so both the road AND cluster above stay clear */}
+          <group ref={steeringWheelRef} position={[0, -0.14, 0.14]} rotation={[-0.38, 0, 0]}>
             <mesh>
               <torusGeometry args={[0.18, 0.023, 12, 32]} />
               <meshStandardMaterial color="#182032" roughness={0.58} metalness={0.22} />
