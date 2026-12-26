@@ -3,6 +3,7 @@ import { BIOME_LIST, type BiomeId } from '../shared/roadMath';
 import {
   CAR_COLORS,
   useGameStore,
+  type CameraMode,
   type CarModelType,
   type GraphicsQuality,
 } from '../store/gameStore';
@@ -21,6 +22,13 @@ const QUALITY_LEVELS: Array<{ id: GraphicsQuality; label: string }> = [
   { id: 'low', label: 'Low' },
   { id: 'medium', label: 'Medium' },
   { id: 'high', label: 'High' },
+];
+
+const CAMERA_MODES: Array<{ id: CameraMode; label: string }> = [
+  { id: 'chase', label: 'Chase' },
+  { id: 'far', label: 'Far' },
+  { id: 'hood', label: 'Hood' },
+  { id: 'cockpit', label: 'Cockpit' },
 ];
 
 export const SettingsModal: React.FC = () => {
@@ -42,6 +50,8 @@ export const SettingsModal: React.FC = () => {
   const setNightMode = useGameStore((s) => s.setNightMode);
   const headlightsOn = useGameStore((s) => s.headlightsOn);
   const setHeadlightsOn = useGameStore((s) => s.setHeadlightsOn);
+  const cameraMode = useGameStore((s) => s.cameraMode);
+  const setCameraMode = useGameStore((s) => s.setCameraMode);
   const setHudStatPos = useGameStore((s) => s.setHudStatPos);
 
   const muted = useGameStore((s) => s.muted);
@@ -144,6 +154,21 @@ export const SettingsModal: React.FC = () => {
                 onClick={() => handleBiome(b.id)}
               >
                 {b.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="field-group">
+          <span className="field-label">Camera View (C)</span>
+          <div className="biome-grid">
+            {CAMERA_MODES.map((cm) => (
+              <button
+                key={cm.id}
+                className={`seg-btn ${cameraMode === cm.id ? 'active' : ''}`}
+                onClick={() => setCameraMode(cm.id)}
+              >
+                {cm.label}
               </button>
             ))}
           </div>

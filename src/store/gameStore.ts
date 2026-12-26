@@ -4,6 +4,7 @@ import type { BiomeId } from '../shared/roadMath';
 export type GameMode = 'menu' | 'playing' | 'paused';
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 export type CarModelType = 'coupe' | 'suv' | 'sport' | 'hyper' | 'gt' | 'truck';
+export type CameraMode = 'chase' | 'far' | 'hood' | 'cockpit';
 export type ActiveModal = 'none' | 'multiplayer' | 'settings';
 
 export interface PlayerInfo {
@@ -99,6 +100,7 @@ export interface GameState {
   // Lighting / atmosphere
   nightMode: boolean;
   headlightsOn: boolean;
+  cameraMode: CameraMode;
 
   // Draggable HUD stat pill position (null = default centered)
   hudStatPos: { x: number; y: number } | null;
@@ -135,6 +137,8 @@ export interface GameState {
   setCarModel: (model: CarModelType) => void;
   setNightMode: (nightMode: boolean) => void;
   setHeadlightsOn: (headlightsOn: boolean) => void;
+  setCameraMode: (cameraMode: CameraMode) => void;
+  cycleCameraMode: () => void;
   setHudStatPos: (pos: { x: number; y: number } | null) => void;
   setMuted: (muted: boolean) => void;
   setAudioVolumes: (partial: Partial<Pick<GameState, 'masterVolume' | 'engineVolume' | 'ambientVolume' | 'musicVolume'>>) => void;
@@ -178,6 +182,7 @@ export const useGameStore = create<GameState>((set) => ({
 
   nightMode: false,
   headlightsOn: true,
+  cameraMode: 'chase',
   hudStatPos: loadHudStatPos(),
 
   muted: false,
@@ -214,6 +219,13 @@ export const useGameStore = create<GameState>((set) => ({
   setCarModel: (carModel) => set({ carModel }),
   setNightMode: (nightMode) => set({ nightMode }),
   setHeadlightsOn: (headlightsOn) => set({ headlightsOn }),
+  setCameraMode: (cameraMode) => set({ cameraMode }),
+  cycleCameraMode: () =>
+    set((s) => {
+      const order: CameraMode[] = ['chase', 'far', 'hood', 'cockpit'];
+      const next = order[(order.indexOf(s.cameraMode) + 1) % order.length];
+      return { cameraMode: next };
+    }),
   setHudStatPos: (hudStatPos) => {
     if (typeof window !== 'undefined') {
       if (hudStatPos) {

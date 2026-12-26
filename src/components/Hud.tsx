@@ -43,6 +43,8 @@ export const Hud: React.FC = () => {
   const setNightMode = useGameStore((s) => s.setNightMode);
   const headlightsOn = useGameStore((s) => s.headlightsOn);
   const setHeadlightsOn = useGameStore((s) => s.setHeadlightsOn);
+  const cameraMode = useGameStore((s) => s.cameraMode);
+  const cycleCameraMode = useGameStore((s) => s.cycleCameraMode);
 
   const hudStatPos = useGameStore((s) => s.hudStatPos);
   const setHudStatPos = useGameStore((s) => s.setHudStatPos);
@@ -138,6 +140,14 @@ export const Hud: React.FC = () => {
               ◎
             </button>
           )}
+          <button
+            className="hud-btn"
+            onClick={cycleCameraMode}
+            title={`Camera: ${cameraMode} (C)`}
+            aria-label="Switch Camera"
+          >
+            📷
+          </button>
           <button
             className={`hud-btn ${nightMode ? 'active' : ''}`}
             onClick={() => setNightMode(!nightMode)}

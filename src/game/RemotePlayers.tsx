@@ -73,13 +73,18 @@ const RemoteCar: React.FC<{ player: PlayerInfo }> = ({ player }) => {
     const target = remotePlayerTargets.get(player.id);
     if (!target || !groupRef.current) return;
 
-    const dx = target.x - groupRef.current.position.x;
+    // Lightweight dead-reckoning extrapolation so high-speed remote cars glide smoothly between 16Hz packets
+    const packetAge = Math.min(0.18, Math.max(0, (performance.now() - target.lastUpdate) / 1000));
+    const predX = target.x - Math.sin(target.yaw) * target.speed * packetAge;
+    const predZ = target.z - Math.cos(target.yaw) * target.speed * packetAge;
+
+    const dx = predX - groupRef.current.position.x;
     const dy = target.y + 0.04 - groupRef.current.position.y;
-    const dz = target.z - groupRef.current.position.z;
+    const dz = predZ - groupRef.current.position.z;
     const distSq = dx * dx + dy * dy + dz * dz;
 
-    // Snap immediately on large jumps (spawn / sync to host)
-    const alpha = distSq > 1600 ? 1 : Math.min(1, dt * 12);
+    // Snap immediately on large jumps (spawn / sync to host); otherwise frame-rate-independent lerp
+    const alpha = distSq > 1600 ? 1 : 1 - Math.exp(-14 * dt);
     groupRef.current.position.x += dx * alpha;
     groupRef.current.position.y += dy * alpha;
     groupRef.current.position.z += dz * alpha;

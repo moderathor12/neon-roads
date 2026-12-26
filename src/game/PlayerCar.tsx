@@ -8,7 +8,7 @@ import {
   useGameStore,
   type CarModelType,
 } from '../store/gameStore';
-import { mpClient } from '../multiplayer/socketClient';
+import { mpClient, remotePlayerTargets } from '../multiplayer/socketClient';
 import { soundEngine } from '../audio/soundEngine';
 import { CarModel } from './CarModel';
 
@@ -20,12 +20,19 @@ interface PlayerCarProps {
 }
 
 const CRUISE_SPEED = 24; // ~86 km/h calm default pace
-const MAX_SPEED = 92;    // ~331 km/h top speed (no low 158 cap!)
-const MIN_SPEED = 8;     // ~29 km/h
+const MAX_SPEED = 92;    // ~331 km/h top speed
+const MIN_SPEED = 0;     // Full stop (0 km/h) supported!
+
+// Collision envelope (meters)
+const COLLIDE_HALF_WIDTH = 2.05;
+const COLLIDE_HALF_LENGTH = 4.55;
 
 /**
- * Local player vehicle with relaxing endless auto-cruise, smooth steering,
- * subtle body roll & suspension, responsive chase camera, and multiplayer sync.
+ * Local player vehicle with:
+ * - Full stop (0 km/h) up to 331 km/h
+ * - 4 camera modes (chase, far, hood, cockpit)
+ * - Zero high-speed forward/back camera jitter (road-relative smooth camera)
+ * - Soft multiplayer car-to-car collision & bounce
  */
 export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model }) => {
   const carGroupRef = useRef<THREE.Group>(null);
@@ -35,14 +42,18 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
   const brakingRef = useRef(false);
   const lastHudSync = useRef(0);
   const bobPhase = useRef(0);
+  const shakeRef = useRef(0);
+  const camLateralOffset = useRef(0);
+  const camHeightOffset = useRef(3.55);
+  const lastFov = useRef(58);
+  const parkedRef = useRef(false);
 
   const { camera, size } = useThree();
-  const camTargetPos = useRef(new THREE.Vector3(0, 4.5, 11));
-  const camLookAt = useRef(new THREE.Vector3(0, 1.5, -12));
   const tmpVec = useRef(new THREE.Vector3());
 
   const nightMode = useGameStore((s) => s.nightMode);
   const headlightsOn = useGameStore((s) => s.headlightsOn);
+  const cameraMode = useGameStore((s) => s.cameraMode);
   const accentColor = BIOMES[biome].edgeLineColor;
 
   useFrame((_, rawDelta) => {
@@ -59,39 +70,54 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
       liveCarState.speed = CRUISE_SPEED;
       liveCarState.roll = 0;
       steerRef.current = 0;
+      parkedRef.current = false;
     }
 
     // Driving & autopilot in menu
     if (isMenu) {
-      liveCarState.speed += (18 - liveCarState.speed) * Math.min(1, dt * 2.5);
-      // Gentle scenic weaving in background menu
+      const k = 1 - Math.exp(-2.6 * dt);
+      liveCarState.speed += (18 - liveCarState.speed) * k;
       const desiredLateral = Math.sin(liveCarState.s * 0.012) * 1.4;
-      liveCarState.lateral += (desiredLateral - liveCarState.lateral) * Math.min(1, dt * 1.8);
+      liveCarState.lateral += (desiredLateral - liveCarState.lateral) * (1 - Math.exp(-1.8 * dt));
       liveCarState.steer = (desiredLateral - liveCarState.lateral) * 0.25;
       brakingRef.current = false;
+      parkedRef.current = false;
     } else if (isPlaying) {
-      // Speed control (smooth auto-cruise with optional gas/brake)
-      let targetSpeed = CRUISE_SPEED;
+      // Full stop support:
+      // - Holding Brake (S / Down / -) smoothly slows all the way to 0 km/h and stays parked!
+      // - Pressing Accelerate (W / Up / +) releases park and boosts up to 331 km/h.
+      // - When neither is pressed: cruises calmly unless stopped at 0 km/h.
+      if (liveInput.accelerate) {
+        parkedRef.current = false;
+      }
+
+      let targetSpeed = parkedRef.current ? 0 : CRUISE_SPEED;
       if (liveInput.accelerate) targetSpeed = MAX_SPEED;
       if (liveInput.brake) targetSpeed = MIN_SPEED;
-      brakingRef.current = liveInput.brake;
+      brakingRef.current = liveInput.brake || liveCarState.speed < 0.2;
 
-      const accelRate = liveInput.brake ? 32 : liveInput.accelerate ? 22 : 7.5;
+      const accelRate = liveInput.brake ? 36 : liveInput.accelerate ? 24 : 8.5;
       if (liveCarState.speed < targetSpeed) {
         liveCarState.speed = Math.min(targetSpeed, liveCarState.speed + accelRate * dt);
       } else {
         liveCarState.speed = Math.max(targetSpeed, liveCarState.speed - accelRate * dt);
       }
 
-      // Smooth steering input
-      const steerInput = (liveInput.right ? 1 : 0) - (liveInput.left ? 1 : 0);
-      const steerLerp = steerInput !== 0 ? 7.5 : 6.2;
-      liveCarState.steer += (steerInput - liveCarState.steer) * Math.min(1, dt * steerLerp);
+      // Snap cleanly to exact 0 km/h and stay stopped until gas is pressed
+      if (liveInput.brake && liveCarState.speed < 0.35) {
+        liveCarState.speed = 0;
+        parkedRef.current = true;
+      }
 
-      // Lateral road movement (naturally follows road curvature)
-      const lateralSpeed = 10.2 * (0.65 + Math.min(1.4, liveCarState.speed / 44) * 0.45);
-      liveCarState.lateral += liveCarState.steer * lateralSpeed * dt;
-      // Soft shoulder clamp so player never falls off the world
+      // Steering (scales gently down at very low/stopped speed so it feels natural)
+      const steerInput = (liveInput.right ? 1 : 0) - (liveInput.left ? 1 : 0);
+      const steerLerp = 1 - Math.exp(-(steerInput !== 0 ? 8.5 : 7.0) * dt);
+      liveCarState.steer += (steerInput - liveCarState.steer) * steerLerp;
+
+      const moveFactorSteer = Math.min(1, liveCarState.speed / 6.0);
+      const lateralSpeed = 10.4 * (0.65 + Math.min(1.35, liveCarState.speed / 44) * 0.42);
+      liveCarState.lateral += liveCarState.steer * lateralSpeed * moveFactorSteer * dt;
+
       if (liveCarState.lateral > MAX_LATERAL) {
         liveCarState.lateral = MAX_LATERAL;
         liveCarState.steer *= 0.85;
@@ -100,19 +126,55 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
         liveCarState.steer *= 0.85;
       }
     } else {
-      // Paused: hold position
       brakingRef.current = false;
     }
 
-    // Advance along endless road
+    // Advance steadily along endless road (no curve slopeScale surge!)
     const moveFactor = isPlaying || isMenu ? 1 : 0;
-    const sampleHere = roadToWorld(liveCarState.s, liveCarState.lateral, seed, biome);
-    const slopeScale = 1 / Math.sqrt(1 + Math.tan(sampleHere.yaw) ** 2);
-    const ds = liveCarState.speed * slopeScale * dt * moveFactor;
-
-    liveCarState.s += ds;
+    liveCarState.s += liveCarState.speed * dt * moveFactor;
     liveCarState.distance += liveCarState.speed * dt * moveFactor;
 
+    // Soft multiplayer car-to-car collision check (in road coordinates s / lateral)
+    if (isPlaying && store.roomCode && remotePlayerTargets.size > 0) {
+      remotePlayerTargets.forEach((other) => {
+        const ds = liveCarState.s - other.s;
+        const dLat = liveCarState.lateral - other.lateral;
+        if (Math.abs(ds) < COLLIDE_HALF_LENGTH && Math.abs(dLat) < COLLIDE_HALF_WIDTH) {
+          const overlapS = COLLIDE_HALF_LENGTH - Math.abs(ds);
+          const overlapLat = COLLIDE_HALF_WIDTH - Math.abs(dLat);
+
+          if (overlapLat <= overlapS * 0.85) {
+            // Side-by-side bump: push apart laterally
+            const pushSign = dLat >= 0 ? 1 : -1;
+            liveCarState.lateral += pushSign * (overlapLat + 0.08);
+            liveCarState.roll += pushSign * 0.05;
+            liveCarState.speed = Math.max(0, liveCarState.speed * 0.96);
+          } else {
+            // Front-to-rear bump: separate along road and equalize speed gently
+            const pushS = ds >= 0 ? 1 : -1;
+            liveCarState.s = Math.max(0, liveCarState.s + pushS * (overlapS + 0.12));
+            if (pushS < 0 && liveCarState.speed > other.speed) {
+              // We rear-ended a slower car -> scrub down toward their speed
+              liveCarState.speed = Math.max(0, other.speed * 0.9 + liveCarState.speed * 0.1);
+            } else if (pushS > 0 && other.speed > liveCarState.speed) {
+              // Nudged from behind -> slight forward boost
+              liveCarState.speed = Math.min(MAX_SPEED, liveCarState.speed + 4.5);
+              parkedRef.current = false;
+            }
+          }
+
+          // Keep inside road bounds after collision
+          liveCarState.lateral = Math.max(-MAX_LATERAL, Math.min(MAX_LATERAL, liveCarState.lateral));
+          // Subtle impact camera shake
+          shakeRef.current = Math.min(0.28, shakeRef.current + 0.16);
+        }
+      });
+    }
+
+    // Decay camera shake smoothly
+    shakeRef.current *= Math.exp(-9.0 * dt);
+
+    // Single authoritative roadToWorld calculation per frame
     const worldPos = roadToWorld(liveCarState.s, liveCarState.lateral, seed, biome);
     liveCarState.x = worldPos.x;
     liveCarState.y = worldPos.y;
@@ -124,9 +186,13 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
     steerRef.current = -liveCarState.steer;
     speedRef.current = isPlaying || isMenu ? liveCarState.speed : 0;
 
-    // Subtle suspension bounce
-    bobPhase.current += dt * (liveCarState.speed * 0.55);
-    const suspensionBounce = isPlaying || isMenu ? Math.sin(bobPhase.current) * 0.018 : 0;
+    // Subtle suspension bounce (stops cleanly at 0 km/h)
+    const speedFactor = Math.min(1, liveCarState.speed / 12);
+    bobPhase.current += dt * (liveCarState.speed * 0.48);
+    const suspensionBounce =
+      (isPlaying || isMenu) && speedFactor > 0.02
+        ? Math.sin(bobPhase.current) * 0.014 * speedFactor
+        : 0;
 
     // Apply transform to vehicle
     if (carGroupRef.current) {
@@ -136,38 +202,79 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
     if (bodyTiltRef.current) {
       bodyTiltRef.current.position.y = suspensionBounce;
       bodyTiltRef.current.rotation.z = liveCarState.roll;
-      bodyTiltRef.current.rotation.x = liveInput.brake
-        ? -0.025
-        : liveInput.accelerate
-          ? 0.018
-          : 0;
+      bodyTiltRef.current.rotation.x =
+        liveInput.brake && liveCarState.speed > 0.5
+          ? -0.028
+          : liveInput.accelerate
+            ? 0.018
+            : 0;
     }
 
-    // Responsive chase camera (adapts cleanly to portrait vs landscape)
+    // Frame-rate independent, JITTER-FREE road-locked camera
     const isPortrait = size.height > size.width;
-    const camDist = isMenu ? 10.5 : isPortrait ? 11.4 : 8.8;
-    const camHeight = isMenu ? 4.4 : isPortrait ? 4.6 : 3.55;
+    let targetDist = isPortrait ? 11.4 : 8.8;
+    let targetHeight = isPortrait ? 4.6 : 3.55;
+    let lookAheadDist = 24;
+    let lookHeight = 1.15;
+    let baseFov = isPortrait ? 64 : 58;
+
+    if (isMenu) {
+      targetDist = 10.5;
+      targetHeight = 4.4;
+      lookAheadDist = 22;
+    } else if (cameraMode === 'far') {
+      targetDist = isPortrait ? 16.5 : 13.8;
+      targetHeight = isPortrait ? 7.2 : 5.8;
+      lookAheadDist = 28;
+      lookHeight = 1.4;
+      baseFov = isPortrait ? 66 : 60;
+    } else if (cameraMode === 'hood') {
+      targetDist = -1.15;
+      targetHeight = 1.18;
+      lookAheadDist = 36;
+      lookHeight = 0.95;
+      baseFov = isPortrait ? 70 : 66;
+    } else if (cameraMode === 'cockpit') {
+      targetDist = 0.12;
+      targetHeight = 1.52;
+      lookAheadDist = 34;
+      lookHeight = 1.1;
+      baseFov = isPortrait ? 68 : 64;
+    }
+
     const menuOrbit = isMenu ? Math.sin(performance.now() * 0.00025) * 2.2 : 0;
+    const camSmooth = 1 - Math.exp(-8.5 * dt);
+
+    // Smooth ONLY lateral offset & height; longitudinal distance is LOCKED to worldPos.s
+    // so there is ZERO forward/backward rubber-banding at 330 km/h!
+    const desiredCamLat = cameraMode === 'hood' || cameraMode === 'cockpit' ? 0 : liveCarState.steer * 0.35;
+    camLateralOffset.current += (desiredCamLat - camLateralOffset.current) * camSmooth;
+    camHeightOffset.current += (targetHeight - camHeightOffset.current) * camSmooth;
+
+    const shakeX = shakeRef.current > 0.005 ? (Math.random() - 0.5) * shakeRef.current : 0;
+    const shakeY = shakeRef.current > 0.005 ? (Math.random() - 0.5) * shakeRef.current * 0.7 : 0;
 
     const backYaw = worldPos.yaw;
-    const desiredCamX = worldPos.x + Math.sin(backYaw) * camDist + menuOrbit;
-    const desiredCamZ = worldPos.z + Math.cos(backYaw) * camDist;
-    const desiredCamY = worldPos.y + camHeight;
+    const camX = worldPos.x + Math.sin(backYaw) * targetDist + Math.cos(backYaw) * camLateralOffset.current + menuOrbit + shakeX;
+    const camZ = worldPos.z + Math.cos(backYaw) * targetDist - Math.sin(backYaw) * camLateralOffset.current;
+    const camY = worldPos.y + camHeightOffset.current + shakeY;
 
-    camTargetPos.current.set(desiredCamX, desiredCamY, desiredCamZ);
-    camera.position.lerp(camTargetPos.current, isMenu ? 0.06 : Math.min(1, dt * 8.5));
+    camera.position.set(camX, camY, camZ);
 
-    const ahead = roadToWorld(liveCarState.s + 22, liveCarState.lateral * 0.35, seed, biome);
-    tmpVec.current.set(ahead.x, ahead.y + 1.15, ahead.z);
-    camLookAt.current.lerp(tmpVec.current, Math.min(1, dt * 9.0));
-    camera.lookAt(camLookAt.current);
+    const ahead = roadToWorld(liveCarState.s + lookAheadDist, liveCarState.lateral * 0.35, seed, biome);
+    tmpVec.current.set(ahead.x, ahead.y + lookHeight, ahead.z);
+    camera.lookAt(tmpVec.current);
 
-    // Subtle speed-based FOV breathing
-    const targetFov = (isPortrait ? 64 : 58) + Math.min(18, Math.max(-4, (liveCarState.speed - CRUISE_SPEED) / 3.8));
+    // Speed-based FOV breathing — only updates projection matrix when changed meaningfully
+    const targetFov = baseFov + Math.min(18, Math.max(0, (liveCarState.speed - CRUISE_SPEED) / 3.8));
     if ('fov' in camera) {
       const pCam = camera as THREE.PerspectiveCamera;
-      pCam.fov += (targetFov - pCam.fov) * Math.min(1, dt * 3.5);
-      pCam.updateProjectionMatrix();
+      const nextFov = lastFov.current + (targetFov - lastFov.current) * (1 - Math.exp(-4.0 * dt));
+      if (Math.abs(nextFov - lastFov.current) > 0.04) {
+        lastFov.current = nextFov;
+        pCam.fov = nextFov;
+        pCam.updateProjectionMatrix();
+      }
     }
 
     // Update procedural audio engine
@@ -189,7 +296,7 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
       store.setTelemetry(speedKmh, liveCarState.distance / 1000);
     }
 
-    // Emit lightweight multiplayer state (~16 Hz), including while in room lobby so joiners spawn right next to host
+    // Emit lightweight multiplayer state (~16 Hz), including in lobby
     if (store.roomCode && (isPlaying || isMenu)) {
       mpClient.sendState({
         s: liveCarState.s,
@@ -206,8 +313,11 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
     }
   });
 
+  // Hide own roof/chassis slightly in hood/cockpit views? Keep visible in hood/far/chase
+  const hideCarBody = cameraMode === 'cockpit';
+
   return (
-    <group ref={carGroupRef}>
+    <group ref={carGroupRef} visible={!hideCarBody}>
       <group ref={bodyTiltRef}>
         <CarModel
           color={color}

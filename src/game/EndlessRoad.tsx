@@ -16,8 +16,8 @@ interface EndlessRoadProps {
   quality: 'low' | 'medium' | 'high';
 }
 
-const STEP_SIZE = 3.0;
-const BEHIND_STEPS = 12;
+const STEP_SIZE = 4.5;
+const BEHIND_STEPS = 10;
 const POST_COUNT = 56;
 const POST_SPACING = 14;
 

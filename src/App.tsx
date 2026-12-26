@@ -80,6 +80,10 @@ export const App: React.FC = () => {
           e.preventDefault();
           store.setNightMode(!store.nightMode);
           break;
+        case 'KeyC':
+          e.preventDefault();
+          store.cycleCameraMode();
+          break;
         case 'KeyF':
           e.preventDefault();
           if (document.fullscreenElement) {
