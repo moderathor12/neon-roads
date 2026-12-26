@@ -13,6 +13,7 @@ interface CarModelProps {
   headlightsOn?: boolean;
   nightMode?: boolean;
   turnSignal?: TurnSignal;
+  signalRef?: React.MutableRefObject<TurnSignal>;
   cockpitView?: boolean;
   isRemote?: boolean;
 }
@@ -72,6 +73,7 @@ export const CarModel: React.FC<CarModelProps> = ({
   headlightsOn = false,
   nightMode = false,
   turnSignal = 'none',
+  signalRef,
   cockpitView = false,
   isRemote = false,
 }) => {
@@ -85,8 +87,31 @@ export const CarModel: React.FC<CarModelProps> = ({
   const rightBlinkRef = useRef<THREE.MeshStandardMaterial>(null);
   const leftRearBlinkRef = useRef<THREE.MeshStandardMaterial>(null);
   const rightRearBlinkRef = useRef<THREE.MeshStandardMaterial>(null);
-  const dashLeftRef = useRef<THREE.MeshBasicMaterial>(null);
-  const dashRightRef = useRef<THREE.MeshBasicMaterial>(null);
+  const leftRearGlowRef = useRef<THREE.MeshBasicMaterial>(null);
+  const rightRearGlowRef = useRef<THREE.MeshBasicMaterial>(null);
+  const leftFrontGlowRef = useRef<THREE.MeshBasicMaterial>(null);
+  const rightFrontGlowRef = useRef<THREE.MeshBasicMaterial>(null);
+  const lastDashDrawRef = useRef(0);
+
+  // Live digital dashboard canvas texture for realistic cockpit view
+  const dashCanvas = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 192;
+    return canvas;
+  }, []);
+
+  const dashTex = useMemo(() => {
+    const tex = new THREE.CanvasTexture(dashCanvas);
+    tex.needsUpdate = true;
+    return tex;
+  }, [dashCanvas]);
+
+  React.useEffect(() => {
+    return () => {
+      dashTex.dispose();
+    };
+  }, [dashTex]);
 
   const dims = useMemo(() => {
     switch (model) {
@@ -252,18 +277,89 @@ export const CarModel: React.FC<CarModelProps> = ({
       steeringWheelRef.current.rotation.z = steer * 1.45;
     }
 
-    // Blink turn signals & SOS hazard lights at ~1.9 Hz
-    const blinkPhase = Math.floor(performance.now() / 280) % 2 === 0;
-    const leftOn = blinkPhase && (turnSignal === 'left' || turnSignal === 'hazard');
-    const rightOn = blinkPhase && (turnSignal === 'right' || turnSignal === 'hazard');
+    // Blink turn signals & SOS hazard lights at ~1.9 Hz (reads live signalRef for instant remote sync)
+    const activeSig = signalRef ? signalRef.current : turnSignal;
+    const blinkPhase = Math.floor(performance.now() / 270) % 2 === 0;
+    const leftOn = blinkPhase && (activeSig === 'left' || activeSig === 'hazard');
+    const rightOn = blinkPhase && (activeSig === 'right' || activeSig === 'hazard');
 
-    const amberHigh = turnSignal === 'hazard' ? 4.2 : 3.6;
+    const amberHigh = activeSig === 'hazard' ? 6.0 : 5.2;
     if (leftBlinkRef.current) leftBlinkRef.current.emissiveIntensity = leftOn ? amberHigh : 0.08;
     if (leftRearBlinkRef.current) leftRearBlinkRef.current.emissiveIntensity = leftOn ? amberHigh : 0.08;
     if (rightBlinkRef.current) rightBlinkRef.current.emissiveIntensity = rightOn ? amberHigh : 0.08;
     if (rightRearBlinkRef.current) rightRearBlinkRef.current.emissiveIntensity = rightOn ? amberHigh : 0.08;
-    if (dashLeftRef.current) dashLeftRef.current.color.set(leftOn ? '#fbbf24' : '#1e293b');
-    if (dashRightRef.current) dashRightRef.current.color.set(rightOn ? '#fbbf24' : '#1e293b');
+    if (leftRearGlowRef.current) leftRearGlowRef.current.opacity = leftOn ? 0.65 : 0;
+    if (rightRearGlowRef.current) rightRearGlowRef.current.opacity = rightOn ? 0.65 : 0;
+    if (leftFrontGlowRef.current) leftFrontGlowRef.current.opacity = leftOn ? 0.55 : 0;
+    if (rightFrontGlowRef.current) rightFrontGlowRef.current.opacity = rightOn ? 0.55 : 0;
+
+    // Redraw realistic digital cockpit cluster (~12 Hz when in cockpit view)
+    if (cockpitView) {
+      const now = performance.now();
+      if (now - lastDashDrawRef.current > 80) {
+        lastDashDrawRef.current = now;
+        const ctx = dashCanvas.getContext('2d');
+        if (ctx) {
+          const speedKmh = Math.round(speed * 3.6);
+          const rpmRatio = Math.min(1, (speedKmh % 68) / 68 * 0.65 + (speedKmh / 350) * 0.35);
+
+          ctx.fillStyle = '#070c18';
+          ctx.fillRect(0, 0, 512, 192);
+
+          // Soft ambient top accent line
+          ctx.fillStyle = accentColor;
+          ctx.fillRect(0, 0, 512, 4);
+
+          // RPM bar curve / segments
+          const segs = 24;
+          const activeSegs = Math.round(rpmRatio * segs);
+          for (let i = 0; i < segs; i++) {
+            const bx = 46 + i * 17.5;
+            const by = 148 - Math.sin((i / segs) * Math.PI) * 14;
+            ctx.fillStyle =
+              i < activeSegs
+                ? i > 19
+                  ? '#fb7185'
+                  : i > 14
+                    ? '#fbbf24'
+                    : accentColor
+                : '#172136';
+            ctx.fillRect(bx, by, 13, 18);
+          }
+
+          // Large crisp digital speed readout
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 78px "Space Grotesk", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(speedKmh), 256, 86);
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '600 18px "Space Grotesk", sans-serif';
+          ctx.fillText('KM/H', 256, 128);
+
+          // Gear indicator
+          const gear = speedKmh === 0 ? 'P' : speedKmh > 180 ? 'S+' : 'D';
+          ctx.fillStyle = gear === 'P' ? '#fb7185' : accentColor;
+          ctx.font = '700 32px "Space Grotesk", sans-serif';
+          ctx.fillText(gear, 92, 86);
+
+          // Left / Right turn arrows
+          ctx.font = '700 34px sans-serif';
+          ctx.fillStyle = leftOn ? '#fbbf24' : '#1b263b';
+          ctx.fillText('◄', 152, 44);
+          ctx.fillStyle = rightOn ? '#fbbf24' : '#1b263b';
+          ctx.fillText('►', 360, 44);
+
+          // Headlight / Night icon
+          ctx.font = '600 18px "Space Grotesk", sans-serif';
+          ctx.fillStyle = headlightsOn && nightMode ? '#fde68a' : '#334155';
+          ctx.fillText(headlightsOn && nightMode ? 'LOW BEAM' : 'DRL', 420, 86);
+
+          dashTex.needsUpdate = true;
+        }
+      }
+    }
   });
 
   const wheelPositions: Array<{ ref: React.RefObject<THREE.Group>; x: number; z: number }> = [
@@ -320,59 +416,147 @@ export const CarModel: React.FC<CarModelProps> = ({
         </>
       )}
 
-      {/* Stylized 3D interior dashboard & rotating steering wheel for cockpit view */}
+      {/* Realistic multi-tier 3D cockpit interior */}
       {cockpitView && (
-        <group position={[0, dims.bodyY + dims.bodyH * 0.5 + 0.14, -0.62]}>
-          {/* Dashboard base */}
-          <mesh position={[0, -0.04, -0.18]}>
-            <boxGeometry args={[dims.cabinW * 1.02, 0.24, 0.46]} />
-            <meshStandardMaterial color="#0d1424" roughness={0.78} metalness={0.15} />
+        <group position={[0, dims.bodyY + dims.bodyH * 0.5 + 0.14, -0.58]}>
+          {/* Lower soft-touch dashboard shell */}
+          <mesh position={[0, -0.09, -0.22]}>
+            <boxGeometry args={[dims.cabinW * 1.06, 0.24, 0.54]} />
+            <meshStandardMaterial color="#0b101d" roughness={0.82} metalness={0.12} />
           </mesh>
-          {/* Instrument cluster backing */}
-          <mesh position={[0, 0.12, -0.26]} rotation={[-0.25, 0, 0]}>
-            <boxGeometry args={[0.78, 0.16, 0.04]} />
-            <meshStandardMaterial color="#050914" roughness={0.4} />
+          {/* Upper contoured leather dash cowl */}
+          <mesh position={[0, 0.05, -0.28]} rotation={[0.08, 0, 0]}>
+            <boxGeometry args={[dims.cabinW * 1.04, 0.12, 0.44]} />
+            <meshStandardMaterial color="#151c2e" roughness={0.68} metalness={0.18} />
           </mesh>
-          {/* Digital cluster glow line */}
-          <mesh position={[0, 0.12, -0.236]} rotation={[-0.25, 0, 0]}>
-            <planeGeometry args={[0.64, 0.02]} />
+          {/* Ambient neon cabin LED strip across entire dashboard */}
+          <mesh position={[0, 0.008, -0.01]}>
+            <boxGeometry args={[dims.cabinW * 0.98, 0.014, 0.018]} />
             <meshBasicMaterial color={accentColor} toneMapped={false} />
           </mesh>
-          {/* Left / Right blinking dash arrows */}
-          <mesh position={[-0.22, 0.155, -0.235]} rotation={[-0.25, 0, 0]}>
-            <planeGeometry args={[0.07, 0.045]} />
-            <meshBasicMaterial ref={dashLeftRef} color="#1e293b" toneMapped={false} />
+
+          {/* Driver recessed instrument cluster bezel + LIVE digital screen */}
+          <mesh position={[0, 0.13, -0.26]} rotation={[-0.22, 0, 0]}>
+            <boxGeometry args={[0.72, 0.24, 0.06]} />
+            <meshStandardMaterial color="#050811" roughness={0.35} metalness={0.5} />
           </mesh>
-          <mesh position={[0.22, 0.155, -0.235]} rotation={[-0.25, 0, 0]}>
-            <planeGeometry args={[0.07, 0.045]} />
-            <meshBasicMaterial ref={dashRightRef} color="#1e293b" toneMapped={false} />
+          <mesh position={[0, 0.132, -0.226]} rotation={[-0.22, 0, 0]}>
+            <planeGeometry args={[0.66, 0.21]} />
+            <meshBasicMaterial map={dashTex} toneMapped={false} />
           </mesh>
-          {/* Windshield A-pillars */}
-          <mesh position={[-dims.cabinW * 0.49, 0.42, -0.08]} rotation={[-0.45, 0, -0.08]}>
-            <boxGeometry args={[0.05, 0.85, 0.05]} />
-            <meshStandardMaterial color="#111827" roughness={0.6} />
-          </mesh>
-          <mesh position={[dims.cabinW * 0.49, 0.42, -0.08]} rotation={[-0.45, 0, 0.08]}>
-            <boxGeometry args={[0.05, 0.85, 0.05]} />
-            <meshStandardMaterial color="#111827" roughness={0.6} />
-          </mesh>
-          {/* Steering wheel */}
-          <group ref={steeringWheelRef} position={[0, 0.04, 0.12]} rotation={[-0.36, 0, 0]}>
+
+          {/* Angled center infotainment display */}
+          <group position={[0.48, 0.1, -0.18]} rotation={[-0.18, -0.28, 0]}>
             <mesh>
-              <torusGeometry args={[0.19, 0.026, 8, 22]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.2} />
+              <boxGeometry args={[0.38, 0.22, 0.03]} />
+              <meshStandardMaterial color="#050811" roughness={0.3} metalness={0.6} />
             </mesh>
-            <mesh position={[0, 0, 0]}>
-              <boxGeometry args={[0.36, 0.036, 0.024]} />
-              <meshStandardMaterial color="#334155" roughness={0.5} />
+            <mesh position={[0, 0, 0.018]}>
+              <planeGeometry args={[0.34, 0.18]} />
+              <meshBasicMaterial color="#0f1b33" />
             </mesh>
-            <mesh position={[0, -0.09, 0]}>
-              <boxGeometry args={[0.036, 0.17, 0.024]} />
-              <meshStandardMaterial color="#334155" roughness={0.5} />
-            </mesh>
-            <mesh position={[0, 0.185, 0.012]}>
-              <boxGeometry args={[0.04, 0.03, 0.02]} />
+            <mesh position={[0, 0.02, 0.02]}>
+              <planeGeometry args={[0.26, 0.014]} />
               <meshBasicMaterial color={accentColor} toneMapped={false} />
+            </mesh>
+            <mesh position={[0, -0.03, 0.02]}>
+              <planeGeometry args={[0.18, 0.01]} />
+              <meshBasicMaterial color="#64748b" />
+            </mesh>
+          </group>
+
+          {/* Center console bridge & gear shifter */}
+          <mesh position={[0.38, -0.24, 0.18]}>
+            <boxGeometry args={[0.26, 0.24, 0.68]} />
+            <meshStandardMaterial color="#101726" roughness={0.75} metalness={0.15} />
+          </mesh>
+          <mesh position={[0.38, -0.05, 0.06]} rotation={[0.18, 0, 0]}>
+            <cylinderGeometry args={[0.018, 0.022, 0.18, 8]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.75} roughness={0.25} />
+          </mesh>
+          <mesh position={[0.38, 0.05, 0.075]}>
+            <boxGeometry args={[0.048, 0.04, 0.075]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.4} />
+          </mesh>
+
+          {/* Windshield A-pillars & upper sun-visor header */}
+          <mesh position={[-dims.cabinW * 0.49, 0.44, -0.08]} rotation={[-0.44, 0, -0.1]}>
+            <boxGeometry args={[0.055, 0.88, 0.065]} />
+            <meshStandardMaterial color="#0d1320" roughness={0.62} />
+          </mesh>
+          <mesh position={[dims.cabinW * 0.49, 0.44, -0.08]} rotation={[-0.44, 0, 0.1]}>
+            <boxGeometry args={[0.055, 0.88, 0.065]} />
+            <meshStandardMaterial color="#0d1320" roughness={0.62} />
+          </mesh>
+          <mesh position={[0, 0.78, 0.08]}>
+            <boxGeometry args={[dims.cabinW * 1.02, 0.06, 0.18]} />
+            <meshStandardMaterial color="#0b101d" roughness={0.7} />
+          </mesh>
+
+          {/* Rearview mirror */}
+          <group position={[0, 0.64, -0.02]}>
+            <mesh position={[0, 0.08, 0]}>
+              <cylinderGeometry args={[0.01, 0.01, 0.14, 6]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.5} />
+            </mesh>
+            <mesh>
+              <boxGeometry args={[0.28, 0.072, 0.026]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 0, 0.015]}>
+              <planeGeometry args={[0.25, 0.054]} />
+              <meshStandardMaterial color="#1e293b" metalness={0.95} roughness={0.08} />
+            </mesh>
+          </group>
+
+          {/* Left & Right Side Wing Mirrors */}
+          <mesh position={[-dims.cabinW * 0.59, 0.16, -0.14]}>
+            <boxGeometry args={[0.19, 0.11, 0.08]} />
+            <meshStandardMaterial color={color} metalness={0.5} roughness={0.28} />
+          </mesh>
+          <mesh position={[dims.cabinW * 0.59, 0.16, -0.14]}>
+            <boxGeometry args={[0.19, 0.11, 0.08]} />
+            <meshStandardMaterial color={color} metalness={0.5} roughness={0.28} />
+          </mesh>
+
+          {/* Flat-bottom sports steering wheel + paddle shifters */}
+          <group ref={steeringWheelRef} position={[0, 0.02, 0.13]} rotation={[-0.36, 0, 0]}>
+            {/* Outer rim */}
+            <mesh>
+              <torusGeometry args={[0.195, 0.025, 10, 28]} />
+              <meshStandardMaterial color="#182032" roughness={0.58} metalness={0.22} />
+            </mesh>
+            {/* 12-o'clock centering stripe */}
+            <mesh position={[0, 0.195, 0.008]}>
+              <boxGeometry args={[0.028, 0.036, 0.028]} />
+              <meshBasicMaterial color={accentColor} toneMapped={false} />
+            </mesh>
+            {/* Brushed metal spokes */}
+            <mesh position={[0, 0, 0]}>
+              <boxGeometry args={[0.36, 0.034, 0.022]} />
+              <meshStandardMaterial color="#64748b" metalness={0.78} roughness={0.28} />
+            </mesh>
+            <mesh position={[0, -0.095, 0]}>
+              <boxGeometry args={[0.042, 0.17, 0.022]} />
+              <meshStandardMaterial color="#64748b" metalness={0.78} roughness={0.28} />
+            </mesh>
+            {/* Center airbag boss + emblem */}
+            <mesh position={[0, 0, 0.015]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.072, 0.078, 0.034, 16]} />
+              <meshStandardMaterial color="#111827" roughness={0.62} metalness={0.2} />
+            </mesh>
+            <mesh position={[0, 0, 0.034]}>
+              <planeGeometry args={[0.048, 0.018]} />
+              <meshBasicMaterial color={accentColor} toneMapped={false} />
+            </mesh>
+            {/* Paddle shifters behind wheel */}
+            <mesh position={[-0.12, 0.05, -0.032]}>
+              <boxGeometry args={[0.032, 0.11, 0.01]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.22} />
+            </mesh>
+            <mesh position={[0.12, 0.05, -0.032]}>
+              <boxGeometry args={[0.032, 0.11, 0.01]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.22} />
             </mesh>
           </group>
         </group>
@@ -504,22 +688,41 @@ export const CarModel: React.FC<CarModelProps> = ({
         />
       )}
 
-      {/* Turn signal / Hazard (SOS) blinkers — Front & Rear Left/Right */}
-      <mesh position={[-dims.bodyW * 0.45, dims.bodyY + 0.05, -dims.bodyL * 0.504]}>
-        <boxGeometry args={[0.16, 0.12, 0.05]} />
+      {/* Turn signal / Hazard (SOS) blinkers — bold bright amber bars + glow halos */}
+      <mesh position={[-dims.bodyW * 0.42, dims.bodyY + 0.06, -dims.bodyL * 0.506]}>
+        <boxGeometry args={[0.34, 0.14, 0.06]} />
         <meshStandardMaterial ref={leftBlinkRef} color="#f59e0b" emissive="#fbbf24" emissiveIntensity={0.08} toneMapped={false} />
       </mesh>
-      <mesh position={[dims.bodyW * 0.45, dims.bodyY + 0.05, -dims.bodyL * 0.504]}>
-        <boxGeometry args={[0.16, 0.12, 0.05]} />
+      <mesh position={[-dims.bodyW * 0.42, dims.bodyY + 0.06, -dims.bodyL * 0.54]}>
+        <planeGeometry args={[0.9, 0.55]} />
+        <meshBasicMaterial ref={leftFrontGlowRef} color="#fbbf24" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} />
+      </mesh>
+
+      <mesh position={[dims.bodyW * 0.42, dims.bodyY + 0.06, -dims.bodyL * 0.506]}>
+        <boxGeometry args={[0.34, 0.14, 0.06]} />
         <meshStandardMaterial ref={rightBlinkRef} color="#f59e0b" emissive="#fbbf24" emissiveIntensity={0.08} toneMapped={false} />
       </mesh>
-      <mesh position={[-dims.bodyW * 0.46, dims.bodyY + 0.06, dims.bodyL * 0.504]}>
-        <boxGeometry args={[0.18, 0.12, 0.05]} />
+      <mesh position={[dims.bodyW * 0.42, dims.bodyY + 0.06, -dims.bodyL * 0.54]}>
+        <planeGeometry args={[0.9, 0.55]} />
+        <meshBasicMaterial ref={rightFrontGlowRef} color="#fbbf24" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} />
+      </mesh>
+
+      <mesh position={[-dims.bodyW * 0.42, dims.bodyY + 0.08, dims.bodyL * 0.508]}>
+        <boxGeometry args={[0.38, 0.15, 0.06]} />
         <meshStandardMaterial ref={leftRearBlinkRef} color="#f59e0b" emissive="#fbbf24" emissiveIntensity={0.08} toneMapped={false} />
       </mesh>
-      <mesh position={[dims.bodyW * 0.46, dims.bodyY + 0.06, dims.bodyL * 0.504]}>
-        <boxGeometry args={[0.18, 0.12, 0.05]} />
+      <mesh position={[-dims.bodyW * 0.42, dims.bodyY + 0.08, dims.bodyL * 0.545]}>
+        <planeGeometry args={[1.05, 0.65]} />
+        <meshBasicMaterial ref={leftRearGlowRef} color="#fbbf24" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} />
+      </mesh>
+
+      <mesh position={[dims.bodyW * 0.42, dims.bodyY + 0.08, dims.bodyL * 0.508]}>
+        <boxGeometry args={[0.38, 0.15, 0.06]} />
         <meshStandardMaterial ref={rightRearBlinkRef} color="#f59e0b" emissive="#fbbf24" emissiveIntensity={0.08} toneMapped={false} />
+      </mesh>
+      <mesh position={[dims.bodyW * 0.42, dims.bodyY + 0.08, dims.bodyL * 0.545]}>
+        <planeGeometry args={[1.05, 0.65]} />
+        <meshBasicMaterial ref={rightRearGlowRef} color="#fbbf24" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} />
       </mesh>
 
       {/* Continuous glowing neon taillight bar */}

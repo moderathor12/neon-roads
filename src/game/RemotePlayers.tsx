@@ -53,7 +53,7 @@ const RemoteCar: React.FC<{ player: PlayerInfo }> = ({ player }) => {
   const steerRef = useRef(0);
   const speedRef = useRef(player.speed || 0);
   const brakingRef = useRef(false);
-  const [signal, setSignal] = React.useState<TurnSignal>(player.signal || 'none');
+  const [signal] = React.useState<TurnSignal>(player.signal || 'none');
   const signalRef = useRef<TurnSignal>(player.signal || 'none');
 
   const nightMode = useGameStore((s) => s.nightMode);
@@ -100,11 +100,7 @@ const RemoteCar: React.FC<{ player: PlayerInfo }> = ({ player }) => {
     steerRef.current = -target.steer;
     speedRef.current = target.speed;
 
-    const nextSig = target.signal || 'none';
-    if (nextSig !== signalRef.current) {
-      signalRef.current = nextSig;
-      setSignal(nextSig);
-    }
+    signalRef.current = target.signal || 'none';
   });
 
   const initialPos = useMemo(
@@ -124,6 +120,7 @@ const RemoteCar: React.FC<{ player: PlayerInfo }> = ({ player }) => {
         headlightsOn={nightMode}
         nightMode={nightMode}
         turnSignal={signal}
+        signalRef={signalRef}
         isRemote
       />
       <sprite position={[0, 2.55, 0]} scale={[3.4, 0.85, 1]}>

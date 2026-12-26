@@ -57,6 +57,28 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
   const turnSignal = useGameStore((s) => s.turnSignal);
   const accentColor = BIOMES[biome].edgeLineColor;
 
+  // Immediately broadcast turn signal / SOS changes with zero throttle delay
+  React.useEffect(() => {
+    if (useGameStore.getState().roomCode) {
+      mpClient.sendState(
+        {
+          s: liveCarState.s,
+          lateral: liveCarState.lateral,
+          x: liveCarState.x,
+          y: liveCarState.y,
+          z: liveCarState.z,
+          yaw: liveCarState.yaw,
+          pitch: liveCarState.pitch,
+          roll: liveCarState.roll,
+          speed: liveCarState.speed,
+          steer: liveCarState.steer,
+          signal: turnSignal,
+        },
+        true,
+      );
+    }
+  }, [turnSignal]);
+
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const store = useGameStore.getState();
