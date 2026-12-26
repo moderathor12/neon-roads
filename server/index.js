@@ -11,7 +11,7 @@ const PORT = Number(process.env.PORT || 3001);
 const MAX_PLAYERS_PER_ROOM = 8;
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const VALID_BIOMES = new Set(['countryside', 'mountains', 'forest', 'desert']);
+const VALID_BIOMES = new Set(['countryside', 'mountains', 'forest', 'desert', 'autobahn']);
 const VALID_MODELS = new Set(['coupe', 'suv', 'sport', 'hyper', 'gt', 'truck']);
 
 const MIME_TYPES = {
@@ -165,6 +165,7 @@ io.on('connection', (socket) => {
       roll: 0,
       speed: 0,
       steer: 0,
+      signal: 'none',
     };
 
     const room = {
@@ -227,6 +228,7 @@ io.on('connection', (socket) => {
       roll: 0,
       speed: hostPlayer ? hostPlayer.speed : 24,
       steer: 0,
+      signal: 'none',
     };
 
     room.players.set(socket.id, player);
@@ -285,6 +287,14 @@ io.on('connection', (socket) => {
     player.roll = num(state.roll, player.roll);
     player.speed = num(state.speed, player.speed);
     player.steer = num(state.steer, player.steer);
+    if (
+      state.signal === 'none' ||
+      state.signal === 'left' ||
+      state.signal === 'right' ||
+      state.signal === 'hazard'
+    ) {
+      player.signal = state.signal;
+    }
 
     socket.to(code).emit('player:moved', {
       id: socket.id,
@@ -298,6 +308,7 @@ io.on('connection', (socket) => {
       roll: player.roll,
       speed: player.speed,
       steer: player.steer,
+      signal: player.signal || 'none',
       t: Date.now(),
     });
   });

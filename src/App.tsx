@@ -86,6 +86,19 @@ export const App: React.FC = () => {
           e.preventDefault();
           store.cycleCameraMode();
           break;
+        case 'KeyQ':
+          e.preventDefault();
+          store.toggleTurnSignal('left');
+          break;
+        case 'KeyE':
+          e.preventDefault();
+          store.toggleTurnSignal('right');
+          break;
+        case 'KeyH':
+        case 'KeyX':
+          e.preventDefault();
+          store.toggleTurnSignal('hazard');
+          break;
         case 'KeyF':
           e.preventDefault();
           if (document.fullscreenElement) {

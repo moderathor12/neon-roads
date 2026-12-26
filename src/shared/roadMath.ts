@@ -1,4 +1,4 @@
-export type BiomeId = 'countryside' | 'mountains' | 'forest' | 'desert';
+export type BiomeId = 'countryside' | 'mountains' | 'forest' | 'desert' | 'autobahn';
 
 export interface BiomeConfig {
   id: BiomeId;
@@ -192,6 +192,44 @@ export const BIOMES: Record<BiomeId, BiomeConfig> = {
     curveScale: 0.9,
     treeDensity: 0.35,
   },
+  autobahn: {
+    id: 'autobahn',
+    label: 'Autobahn (Otoban)',
+    skyTop: '#0f2547',
+    skyHorizon: '#b9c9de',
+    fogColor: '#8ea3bd',
+    fogNear: 120,
+    fogFar: 420,
+    sunColor: '#fff0d4',
+    sunPos: [120, 78, -280],
+    ambientColor: '#cfdcf0',
+    ambientIntensity: 0.68,
+    hemiSky: '#a8c6eb',
+    hemiGround: '#2f3847',
+    hemiIntensity: 0.78,
+    dirColor: '#fff2de',
+    dirIntensity: 1.48,
+    roadColor: '#191e27',
+    shoulderColor: '#313947',
+    centerLineColor: '#ffffff',
+    edgeLineColor: '#e2e8f0',
+    postGlowColor: '#fbbf24',
+    terrainLow: '#3a4a3f',
+    terrainMid: '#4c5c52',
+    terrainHigh: '#636d73',
+    terrainPeak: '#889199',
+    cloudColor: '#eef3f9',
+    treePrimary: '#244b3a',
+    treeSecondary: '#35634d',
+    trunkColor: '#4a3d35',
+    rockColor: '#69727d',
+    grassColor: '#48664e',
+    buildingWall: '#b8c4d4',
+    buildingAccent: '#38f2ff',
+    hillScale: 0.38,
+    curveScale: 0.38,
+    treeDensity: 0.45,
+  },
 };
 
 export const BIOME_LIST: BiomeConfig[] = [
@@ -199,6 +237,7 @@ export const BIOME_LIST: BiomeConfig[] = [
   BIOMES.mountains,
   BIOMES.forest,
   BIOMES.desert,
+  BIOMES.autobahn,
 ];
 
 export const ROAD_WIDTH = 10.5;

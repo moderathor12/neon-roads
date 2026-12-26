@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useGameStore } from '../store/gameStore';
-import { mpClient } from '../multiplayer/socketClient';
+import { liveCarState, useGameStore } from '../store/gameStore';
+import { mpClient, remotePlayerTargets } from '../multiplayer/socketClient';
 
 function toggleFullscreen(): void {
   const doc = document as Document & {
@@ -45,6 +45,8 @@ export const Hud: React.FC = () => {
   const setHeadlightsOn = useGameStore((s) => s.setHeadlightsOn);
   const cameraMode = useGameStore((s) => s.cameraMode);
   const cycleCameraMode = useGameStore((s) => s.cycleCameraMode);
+  const turnSignal = useGameStore((s) => s.turnSignal);
+  const toggleTurnSignal = useGameStore((s) => s.toggleTurnSignal);
 
   const hudStatPos = useGameStore((s) => s.hudStatPos);
   const setHudStatPos = useGameStore((s) => s.setHudStatPos);
@@ -70,6 +72,18 @@ export const Hud: React.FC = () => {
   if (mode !== 'playing') return null;
 
   const isGuestInRoom = Boolean(roomCode && hostId && myId && hostId !== myId);
+
+  // Live distance delta to other players in the room (updated whenever HUD telemetry ticks)
+  const nearbyFriends = roomCode
+    ? players
+        .filter((p) => p.id !== myId)
+        .map((p) => {
+          const t = remotePlayerTargets.get(p.id);
+          const otherS = t ? t.s : p.s;
+          const delta = Math.round(otherS - liveCarState.s);
+          return { id: p.id, name: p.username, delta };
+        })
+    : [];
 
   const onPillPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!pillRef.current) return;
@@ -130,6 +144,30 @@ export const Hud: React.FC = () => {
         </div>
 
         <div className="hud-actions">
+          <button
+            className={`hud-btn ${turnSignal === 'left' || turnSignal === 'hazard' ? 'active-signal' : ''}`}
+            onClick={() => toggleTurnSignal('left')}
+            title="Left signal (Q)"
+            aria-label="Left turn signal"
+          >
+            ◄
+          </button>
+          <button
+            className={`hud-btn ${turnSignal === 'hazard' ? 'active-sos' : ''}`}
+            onClick={() => toggleTurnSignal('hazard')}
+            title="Hazard / SOS lights (H)"
+            aria-label="Hazard SOS lights"
+          >
+            ▲
+          </button>
+          <button
+            className={`hud-btn ${turnSignal === 'right' || turnSignal === 'hazard' ? 'active-signal' : ''}`}
+            onClick={() => toggleTurnSignal('right')}
+            title="Right signal (E)"
+            aria-label="Right turn signal"
+          >
+            ►
+          </button>
           {isGuestInRoom && (
             <button
               className="hud-btn"
@@ -192,6 +230,19 @@ export const Hud: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {nearbyFriends.length > 0 && (
+        <div className="hud-friends-row">
+          {nearbyFriends.map((f) => (
+            <div key={f.id} className="hud-friend-tag">
+              <span>{f.name}</span>
+              <span className="hud-friend-dist">
+                {f.delta === 0 ? 'beside' : f.delta > 0 ? `+${f.delta}m` : `${f.delta}m`}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className={`hud-bottom ${isMobile ? 'hud-bottom-mobile' : ''}`}>
         <div

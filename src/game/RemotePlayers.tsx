@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useGameStore, type PlayerInfo } from '../store/gameStore';
+import { roadToWorld } from '../shared/roadMath';
+import { useGameStore, type PlayerInfo, type TurnSignal } from '../store/gameStore';
 import { remotePlayerTargets } from '../multiplayer/socketClient';
 import { CarModel } from './CarModel';
 
@@ -13,8 +14,7 @@ function createLabelTexture(text: string, accentHex: string): THREE.CanvasTextur
   if (ctx) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Pill background
-    ctx.fillStyle = 'rgba(10, 15, 28, 0.78)';
+    ctx.fillStyle = 'rgba(10, 15, 28, 0.82)';
     const radius = 20;
     const x = 16;
     const y = 10;
@@ -33,12 +33,10 @@ function createLabelTexture(text: string, accentHex: string): THREE.CanvasTextur
     ctx.closePath();
     ctx.fill();
 
-    // Accent border
     ctx.strokeStyle = accentHex;
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Username text
     ctx.font = '600 24px "Space Grotesk", sans-serif';
     ctx.fillStyle = '#f8fafc';
     ctx.textAlign = 'center';
@@ -55,7 +53,12 @@ const RemoteCar: React.FC<{ player: PlayerInfo }> = ({ player }) => {
   const steerRef = useRef(0);
   const speedRef = useRef(player.speed || 0);
   const brakingRef = useRef(false);
+  const [signal, setSignal] = React.useState<TurnSignal>(player.signal || 'none');
+  const signalRef = useRef<TurnSignal>(player.signal || 'none');
+
   const nightMode = useGameStore((s) => s.nightMode);
+  const worldSeed = useGameStore((s) => s.worldSeed);
+  const biome = useGameStore((s) => s.biome);
 
   const labelTex = useMemo(
     () => createLabelTexture(player.username, player.carColor),
@@ -73,33 +76,44 @@ const RemoteCar: React.FC<{ player: PlayerInfo }> = ({ player }) => {
     const target = remotePlayerTargets.get(player.id);
     if (!target || !groupRef.current) return;
 
-    // Lightweight dead-reckoning extrapolation so high-speed remote cars glide smoothly between 16Hz packets
+    // Predict forward position along road coordinate `s` so remote cars stay 100% locked
+    // on the exact same road surface, height, and curve at any speed!
     const packetAge = Math.min(0.18, Math.max(0, (performance.now() - target.lastUpdate) / 1000));
-    const predX = target.x - Math.sin(target.yaw) * target.speed * packetAge;
-    const predZ = target.z - Math.cos(target.yaw) * target.speed * packetAge;
+    const predS = Math.max(0, target.s + target.speed * packetAge);
+    const wp = roadToWorld(predS, target.lateral, worldSeed, biome);
 
-    const dx = predX - groupRef.current.position.x;
-    const dy = target.y + 0.04 - groupRef.current.position.y;
-    const dz = predZ - groupRef.current.position.z;
+    const dx = wp.x - groupRef.current.position.x;
+    const dy = wp.y + 0.04 - groupRef.current.position.y;
+    const dz = wp.z - groupRef.current.position.z;
     const distSq = dx * dx + dy * dy + dz * dz;
 
-    // Snap immediately on large jumps (spawn / sync to host); otherwise frame-rate-independent lerp
     const alpha = distSq > 1600 ? 1 : 1 - Math.exp(-14 * dt);
     groupRef.current.position.x += dx * alpha;
     groupRef.current.position.y += dy * alpha;
     groupRef.current.position.z += dz * alpha;
 
     groupRef.current.rotation.order = 'YXZ';
-    groupRef.current.rotation.y += (target.yaw - groupRef.current.rotation.y) * alpha;
-    groupRef.current.rotation.x += (target.pitch - groupRef.current.rotation.x) * alpha;
-    groupRef.current.rotation.z += (target.roll - groupRef.current.rotation.z) * alpha;
+    groupRef.current.rotation.y += (wp.yaw - target.steer * 0.16 - groupRef.current.rotation.y) * alpha;
+    groupRef.current.rotation.x += (wp.pitch - groupRef.current.rotation.x) * alpha;
+    groupRef.current.rotation.z += (-target.steer * 0.055 - groupRef.current.rotation.z) * alpha;
 
     steerRef.current = -target.steer;
     speedRef.current = target.speed;
+
+    const nextSig = target.signal || 'none';
+    if (nextSig !== signalRef.current) {
+      signalRef.current = nextSig;
+      setSignal(nextSig);
+    }
   });
 
+  const initialPos = useMemo(
+    () => roadToWorld(player.s || 0, player.lateral || 0, worldSeed, biome),
+    [player.s, player.lateral, worldSeed, biome],
+  );
+
   return (
-    <group ref={groupRef} position={[player.x, player.y + 0.04, player.z]}>
+    <group ref={groupRef} position={[initialPos.x, initialPos.y + 0.04, initialPos.z]}>
       <CarModel
         color={player.carColor}
         model={player.carModel}
@@ -107,8 +121,9 @@ const RemoteCar: React.FC<{ player: PlayerInfo }> = ({ player }) => {
         steerRef={steerRef}
         speedRef={speedRef}
         brakingRef={brakingRef}
-        headlightsOn
+        headlightsOn={nightMode}
         nightMode={nightMode}
+        turnSignal={signal}
         isRemote
       />
       <sprite position={[0, 2.55, 0]} scale={[3.4, 0.85, 1]}>

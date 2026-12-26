@@ -54,6 +54,7 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
   const nightMode = useGameStore((s) => s.nightMode);
   const headlightsOn = useGameStore((s) => s.headlightsOn);
   const cameraMode = useGameStore((s) => s.cameraMode);
+  const turnSignal = useGameStore((s) => s.turnSignal);
   const accentColor = BIOMES[biome].edgeLineColor;
 
   useFrame((_, rawDelta) => {
@@ -238,11 +239,11 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
       lookHeight = 0.95;
       baseFov = isPortrait ? 70 : 66;
     } else if (cameraMode === 'cockpit') {
-      targetDist = 0.12;
-      targetHeight = 1.52;
+      targetDist = 0.05;
+      targetHeight = 1.32;
       lookAheadDist = 34;
-      lookHeight = 1.1;
-      baseFov = isPortrait ? 68 : 64;
+      lookHeight = 1.02;
+      baseFov = isPortrait ? 72 : 66;
     }
 
     const menuOrbit = isMenu ? Math.sin(performance.now() * 0.00025) * 2.2 : 0;
@@ -312,15 +313,13 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
         roll: liveCarState.roll,
         speed: liveCarState.speed,
         steer: liveCarState.steer,
+        signal: store.turnSignal,
       });
     }
   });
 
-  // Hide own roof/chassis slightly in hood/cockpit views? Keep visible in hood/far/chase
-  const hideCarBody = cameraMode === 'cockpit';
-
   return (
-    <group ref={carGroupRef} visible={!hideCarBody}>
+    <group ref={carGroupRef}>
       <group ref={bodyTiltRef}>
         <CarModel
           color={color}
@@ -331,6 +330,8 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
           brakingRef={brakingRef}
           headlightsOn={headlightsOn}
           nightMode={nightMode}
+          turnSignal={turnSignal}
+          cockpitView={cameraMode === 'cockpit'}
         />
       </group>
     </group>

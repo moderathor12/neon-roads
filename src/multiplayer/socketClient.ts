@@ -1,6 +1,6 @@
 import { io, Socket } from 'socket.io-client';
-import type { BiomeId } from '../shared/roadMath';
-import { liveCarState, useGameStore, type CarModelType, type PlayerInfo } from '../store/gameStore';
+import { roadToWorld, type BiomeId } from '../shared/roadMath';
+import { liveCarState, useGameStore, type CarModelType, type PlayerInfo, type TurnSignal } from '../store/gameStore';
 
 interface RoomSnapshot {
   code: string;
@@ -22,6 +22,7 @@ interface RemotePlayerBuffer {
   roll: number;
   speed: number;
   steer: number;
+  signal: TurnSignal;
   lastUpdate: number;
 }
 
@@ -85,6 +86,7 @@ class MultiplayerClient {
       s.setMpState({
         roomCode: room.code,
         hostId: room.hostId,
+        myId: socket.id ?? s.myId,
         players: room.players,
         mpError: null,
       });
@@ -112,6 +114,7 @@ class MultiplayerClient {
             roll: p.roll,
             speed: p.speed,
             steer: p.steer,
+            signal: p.signal || 'none',
             lastUpdate: performance.now(),
           });
         } else if (existing.s === 0 && p.s !== 0) {
@@ -136,6 +139,7 @@ class MultiplayerClient {
       if (!state?.id || state.id === socket.id) return;
       remotePlayerTargets.set(state.id, {
         ...state,
+        signal: state.signal || 'none',
         lastUpdate: performance.now(),
       });
     });
@@ -171,6 +175,7 @@ class MultiplayerClient {
               roll: liveCarState.roll,
               speed: liveCarState.speed,
               steer: liveCarState.steer,
+              signal: useGameStore.getState().turnSignal,
             },
             true,
           );
@@ -195,13 +200,14 @@ class MultiplayerClient {
           // Snap local car next to the server-assigned slot near the host
           const me = res.room.players.find((p) => p.id === socket.id);
           if (me) {
+            const wp = roadToWorld(me.s, me.lateral, res.room.seed, res.room.biome);
             liveCarState.s = me.s;
             liveCarState.lateral = me.lateral;
-            liveCarState.x = me.x;
-            liveCarState.y = me.y;
-            liveCarState.z = me.z;
-            liveCarState.yaw = me.yaw;
-            liveCarState.pitch = me.pitch;
+            liveCarState.x = wp.x;
+            liveCarState.y = wp.y;
+            liveCarState.z = wp.z;
+            liveCarState.yaw = wp.yaw;
+            liveCarState.pitch = wp.pitch;
             liveCarState.speed = me.speed || 24;
             this.sendState(
               {
@@ -215,6 +221,7 @@ class MultiplayerClient {
                 roll: 0,
                 speed: liveCarState.speed,
                 steer: 0,
+                signal: useGameStore.getState().turnSignal,
               },
               true,
             );
@@ -226,15 +233,21 @@ class MultiplayerClient {
   }
 
   public syncToHost(): void {
-    const { hostId, myId, players } = useGameStore.getState();
+    const { hostId, myId, players, worldSeed, biome } = useGameStore.getState();
     if (!hostId || hostId === myId) return;
     const target = remotePlayerTargets.get(hostId) || players.find((p) => p.id === hostId);
     if (!target) return;
     const myIdx = Math.max(1, players.findIndex((p) => p.id === myId));
     const laneOffset = myIdx % 2 === 0 ? -3.0 : 3.0;
-    liveCarState.s = Math.max(0, target.s + 8);
+    liveCarState.s = Math.max(0, target.s + 10);
     liveCarState.lateral = Math.max(-4.5, Math.min(4.5, target.lateral + laneOffset));
     liveCarState.speed = target.speed || 24;
+    const wp = roadToWorld(liveCarState.s, liveCarState.lateral, worldSeed, biome);
+    liveCarState.x = wp.x;
+    liveCarState.y = wp.y;
+    liveCarState.z = wp.z;
+    liveCarState.yaw = wp.yaw;
+    liveCarState.pitch = wp.pitch;
     this.sendState(
       {
         s: liveCarState.s,
@@ -247,6 +260,7 @@ class MultiplayerClient {
         roll: 0,
         speed: liveCarState.speed,
         steer: 0,
+        signal: useGameStore.getState().turnSignal,
       },
       true,
     );
@@ -286,6 +300,7 @@ class MultiplayerClient {
       roll: number;
       speed: number;
       steer: number;
+      signal?: TurnSignal;
     },
     force = false,
   ): void {

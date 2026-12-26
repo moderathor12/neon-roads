@@ -5,6 +5,7 @@ export type GameMode = 'menu' | 'playing' | 'paused';
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 export type CarModelType = 'coupe' | 'suv' | 'sport' | 'hyper' | 'gt' | 'truck';
 export type CameraMode = 'chase' | 'far' | 'hood' | 'cockpit';
+export type TurnSignal = 'none' | 'left' | 'right' | 'hazard';
 export type ActiveModal = 'none' | 'multiplayer' | 'settings';
 
 export interface PlayerInfo {
@@ -22,6 +23,7 @@ export interface PlayerInfo {
   roll: number;
   speed: number;
   steer: number;
+  signal?: TurnSignal;
 }
 
 export interface InputState {
@@ -127,6 +129,7 @@ export interface GameState {
   nightMode: boolean;
   headlightsOn: boolean;
   cameraMode: CameraMode;
+  turnSignal: TurnSignal;
 
   // Draggable HUD stat pill position (null = default centered)
   hudStatPos: { x: number; y: number } | null;
@@ -165,6 +168,8 @@ export interface GameState {
   setHeadlightsOn: (headlightsOn: boolean) => void;
   setCameraMode: (cameraMode: CameraMode) => void;
   cycleCameraMode: () => void;
+  setTurnSignal: (signal: TurnSignal) => void;
+  toggleTurnSignal: (signal: Exclude<TurnSignal, 'none'>) => void;
   setHudStatPos: (pos: { x: number; y: number } | null) => void;
   setMuted: (muted: boolean) => void;
   setAudioVolumes: (partial: Partial<Pick<GameState, 'masterVolume' | 'engineVolume' | 'ambientVolume' | 'musicVolume'>>) => void;
@@ -209,6 +214,7 @@ export const useGameStore = create<GameState>((set) => ({
   nightMode: false,
   headlightsOn: false,
   cameraMode: 'chase',
+  turnSignal: 'none',
   hudStatPos: loadHudStatPos(),
 
   muted: false,
@@ -252,6 +258,9 @@ export const useGameStore = create<GameState>((set) => ({
       const next = order[(order.indexOf(s.cameraMode) + 1) % order.length];
       return { cameraMode: next };
     }),
+  setTurnSignal: (turnSignal) => set({ turnSignal }),
+  toggleTurnSignal: (signal) =>
+    set((s) => ({ turnSignal: s.turnSignal === signal ? 'none' : signal })),
   setHudStatPos: (hudStatPos) => {
     if (typeof window !== 'undefined') {
       if (hudStatPos) {

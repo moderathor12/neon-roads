@@ -577,6 +577,55 @@ body,
   color: #fef08a;
 }
 
+.hud-btn.active-signal {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.26);
+  color: #fde68a;
+  animation: signalPulse 0.56s steps(2, start) infinite;
+}
+
+.hud-btn.active-sos {
+  border-color: #fb7185;
+  background: rgba(251, 113, 133, 0.28);
+  color: #ffe4e6;
+  animation: signalPulse 0.56s steps(2, start) infinite;
+}
+
+@keyframes signalPulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.hud-friends-row {
+  position: absolute;
+  top: 62px;
+  left: max(14px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.hud-friend-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(11, 17, 32, 0.62);
+  border: 1px solid rgba(56, 242, 255, 0.25);
+  font-size: 12px;
+  color: #e2e8f0;
+  backdrop-filter: blur(8px);
+}
+
+.hud-friend-dist {
+  color: var(--accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .hud-draggable {
   pointer-events: auto;
   touch-action: none;
