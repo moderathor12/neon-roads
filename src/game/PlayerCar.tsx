@@ -212,12 +212,24 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
     steerRef.current = -liveCarState.steer;
     speedRef.current = isPlaying || isMenu ? liveCarState.speed : 0;
 
-    // Subtle suspension bounce (stops cleanly at 0 km/h)
+    // Per-model eye heights & body reference so EVERY car's cockpit sits cleanly inside the cabin
+    const modelCockpitEyeY: Record<CarModelType, number> = {
+      hyper: 1.15,
+      sport: 1.24,
+      gt: 1.27,
+      coupe: 1.31,
+      suv: 1.47,
+      truck: 1.48,
+    };
+
+    // Subtle, alias-free suspension bounce (clamped frequency so 300+ km/h NEVER vibrates!)
     const speedFactor = Math.min(1, liveCarState.speed / 12);
-    bobPhase.current += dt * (liveCarState.speed * 0.48);
+    const bounceFreq = Math.min(10.5, liveCarState.speed * 0.22);
+    bobPhase.current += dt * bounceFreq;
+    const isCockpit = cameraMode === 'cockpit';
     const suspensionBounce =
-      (isPlaying || isMenu) && speedFactor > 0.02
-        ? Math.sin(bobPhase.current) * 0.014 * speedFactor
+      (isPlaying || isMenu) && speedFactor > 0.02 && !isCockpit
+        ? Math.sin(bobPhase.current) * 0.008 * speedFactor
         : 0;
 
     // Apply transform to vehicle
@@ -261,11 +273,12 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
       lookHeight = 0.95;
       baseFov = isPortrait ? 70 : 66;
     } else if (cameraMode === 'cockpit') {
-      targetDist = 0.24;
-      targetHeight = 1.44;
-      lookAheadDist = 36;
-      lookHeight = 1.12;
-      baseFov = isPortrait ? 74 : 68;
+      // Exact driver eye position inside THIS model's cabin (never above roof!)
+      targetDist = 0.28;
+      targetHeight = modelCockpitEyeY[model];
+      lookAheadDist = 38;
+      lookHeight = targetHeight - 0.14;
+      baseFov = isPortrait ? 68 : 62;
     }
 
     const menuOrbit = isMenu ? Math.sin(performance.now() * 0.00025) * 2.2 : 0;
@@ -291,8 +304,11 @@ export const PlayerCar: React.FC<PlayerCarProps> = ({ seed, biome, color, model 
     tmpVec.current.set(ahead.x, ahead.y + lookHeight, ahead.z);
     camera.lookAt(tmpVec.current);
 
-    // Speed-based FOV breathing — only updates projection matrix when changed meaningfully
-    const targetFov = baseFov + Math.min(18, Math.max(0, (liveCarState.speed - CRUISE_SPEED) / 3.8));
+    // Speed-based FOV breathing — gentle inside cockpit so camera never pulls back away from roof!
+    const fovBoost = isCockpit
+      ? Math.min(4.5, Math.max(0, (liveCarState.speed - CRUISE_SPEED) / 14))
+      : Math.min(16, Math.max(0, (liveCarState.speed - CRUISE_SPEED) / 4.2));
+    const targetFov = baseFov + fovBoost;
     if ('fov' in camera) {
       const pCam = camera as THREE.PerspectiveCamera;
       const nextFov = lastFov.current + (targetFov - lastFov.current) * (1 - Math.exp(-4.0 * dt));

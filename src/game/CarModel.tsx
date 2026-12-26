@@ -644,8 +644,8 @@ export const CarModel: React.FC<CarModelProps> = ({
         </group>
       )}
 
-      {/* Pickup roof lightbar */}
-      {dims.roofBar && (
+      {/* Pickup roof lightbar (hidden in cockpit view so it never blocks the windshield) */}
+      {dims.roofBar && !cockpitView && (
         <mesh position={[0, dims.cabinY + dims.cabinH * 0.5 + 0.1, dims.cabinZ - dims.cabinL * 0.36]}>
           <boxGeometry args={[dims.cabinW * 0.72, 0.09, 0.14]} />
           <meshStandardMaterial
